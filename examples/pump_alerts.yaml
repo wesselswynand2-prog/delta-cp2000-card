@@ -13,8 +13,9 @@
 #   input_boolean.pump_alert_low_when_stopped   off = low-pressure alert only while a pump runs
 #   input_boolean.pump_alerts_mute         on = no messages (e.g. during maintenance)
 #
-# WHO GETS THE MESSAGES: the 'targets' list in script.pump_alert_send below
-# (notify.mobile_app_<phone> — see Settings > Devices > Mobile App).
+# WHO GETS THE MESSAGES: by default EVERY phone / tablet that has the Home Assistant
+# app connected to this Home Assistant. To send to some only, fill the 'targets' list in
+# script.pump_alert_send below (notify.mobile_app_<phone> — see Settings > Devices > Mobile App).
 # Android: the messages use the notification channel "Pump alarms"; in the phone's
 # app settings you can give that channel its own loud sound.
 #
@@ -73,8 +74,11 @@ script:
       tag: { description: Notification tag (same tag replaces the previous message) }
       critical: { description: true = alarm (high priority) }
     variables:
-      targets:                       # <-- the phones / tablets that get the alerts
-        - notify.mobile_app_YOUR_PHONE
+      targets: []                    # empty = every phone / tablet with the HA app; or e.g. [notify.mobile_app_sm_s918b]
+      send_to: >
+        {{ targets if targets | count > 0 else
+           integration_entities('mobile_app') | select('match', 'device_tracker\\.')
+           | map('replace', 'device_tracker.', 'notify.mobile_app_') | list }}
     sequence:
       - condition: state
         entity_id: input_boolean.pump_alerts_mute
@@ -85,7 +89,7 @@ script:
           message: "{{ message }}"
           notification_id: "{{ tag }}"
       - repeat:
-          for_each: "{{ targets }}"
+          for_each: "{{ send_to }}"
           sequence:
             - action: "{{ repeat.item }}"
               continue_on_error: true
@@ -98,7 +102,7 @@ script:
                   importance: "{{ 'high' if critical | default(false) else 'default' }}"
                   priority: "{{ 'high' if critical | default(false) else 'normal' }}"
                   ttl: 0
-                  clickAction: /dashboard-pompe/0
+                  clickAction: /
 
 automation:
   # ---- 1. a pump trips ----

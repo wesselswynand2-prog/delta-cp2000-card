@@ -248,8 +248,8 @@ While the slave's start or stop delay is running, the Pump House card shows a co
 
 and an *"all OK again"* message when each clears. One file for one or two pumps.
 
-Install: put the file in `/config/packages/`, set your phones in the `targets:` list of `script.pump_alert_send`
-(`notify.mobile_app_<phone>`, see *Settings → Devices → Mobile App*), restart, then set
+Install: put the file in `/config/packages/` and restart — by default the messages go to **every phone / tablet with the Home Assistant app** on that site
+(to send to some only, fill the `targets:` list in `script.pump_alert_send`). Then set
 *Pump alert – low pressure below* (bar, 0 = off) and *… for* (minutes). *Pump alerts – mute* silences everything, e.g. during maintenance.
 On Android the alarms use the notification channel **Pump alarms** — give it a loud sound in the phone's app settings.
 
