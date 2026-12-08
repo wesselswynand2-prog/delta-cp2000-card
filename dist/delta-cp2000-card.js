@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.18.0";
+const CARD_VERSION = "1.19.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -95,6 +95,7 @@ const FUNCTIONS = [
   ["page_all", "LCD page: All values"],
   ["settings", "Settings menu (pump program + drive parameters)"],
   ["timer", "Pump timer (start / stop times per weekday)"],
+  ["alerts", "Alert settings (low pressure, mute, test)"],
   ["preset", "Preset speed (Hz in 'Value')"],
   ["run", "Drive RUN"],
   ["stop", "Drive STOP"],
@@ -111,7 +112,7 @@ const FUNCTIONS = [
 ];
 
 const KEY_DEFAULTS = {
-  f1: { label: "MAIN", function: "page_main" },
+  f1: { label: "ALRT", function: "alerts" },
   f2: { label: "POWR", function: "page_power" },
   f3: { label: "MOTR", function: "page_motor" },
   f4: { label: "INFO", function: "page_info" },
@@ -465,7 +466,7 @@ class DeltaCP2000Card extends HTMLElement {
       },
       control: { hub: "vfd", slave: 1 },
       keys: {
-        f1: { label: "MAIN", function: "page_main" },
+        f1: { label: "ALRT", function: "alerts" },
         f2: { label: "POWR", function: "page_power" },
         f3: { label: "MOTR", function: "page_motor" },
         f4: { label: "INFO", function: "page_info" },
@@ -875,6 +876,7 @@ class DeltaCP2000Card extends HTMLElement {
     if (["run", "stop", "fwd", "rev"].includes(f)) return f.toUpperCase();
     if (f === "reset") return "RST";
     if (f === "timer") return "TIMER";
+    if (f === "alerts") return "ALRT";
     if (k.entity && this._hass && this._hass.states[k.entity]) {
       const n = this._hass.states[k.entity].attributes.friendly_name || k.entity.split(".")[1];
       return n.toUpperCase();
@@ -888,6 +890,7 @@ class DeltaCP2000Card extends HTMLElement {
     const f = k.function || "none";
     if (f.startsWith("page_")) return this._page === f.slice(5);
     if (f === "timer") { const t = this._timerIds(); const s = this._hass && this._hass.states[t.enable]; return !!s && s.state === "on"; }
+    if (f === "alerts") { const a = this._alertIds(), st = (id) => this._hass && this._hass.states[id]; return (!!st(a.active) && st(a.active).state === "on") || (!!st(a.mute) && st(a.mute).state === "on"); }
     if (["toggle", "turn_on", "turn_off", "more_info"].includes(f) && k.entity && this._hass) {
       const s = this._hass.states[k.entity];
       return !!s && ["on", "open", "home", "heat", "playing", "active"].includes(s.state);
@@ -921,6 +924,7 @@ class DeltaCP2000Card extends HTMLElement {
       return;
     }
     if (f === "timer") return this._timerToggle();
+    if (f === "alerts") return this._alertsToggle();
     switch (f) {
       case "preset": {
         const v = Number(k.value);
@@ -1040,6 +1044,7 @@ class DeltaCP2000Card extends HTMLElement {
           </div>` : ""}
         </div>
         <div class="tpanel" id="tpanel" hidden></div>
+        <div class="tpanel" id="apanel" hidden></div>
       </ha-card>`;
 
     const root = this.shadowRoot;
@@ -1132,6 +1137,7 @@ class DeltaCP2000Card extends HTMLElement {
     });
     this._built = true;
     if (this._tm) this._timerRender();
+    if (this._am) this._alertsRender();
   }
 
   _tapBox(b) {
@@ -1224,6 +1230,7 @@ class DeltaCP2000Card extends HTMLElement {
       this._toast(`Timer not set up — install the pump timer package (${t.schedule} / ${t.enable})`);
       return;
     }
+    if (this._am) { this._am = null; this._alertsRender(); }
     const st = this._hass.states[this._timerIds().schedule];
     this._tm = { day: (new Date().getDay() + 6) % 7, data: this._timerParse(st.state), dirty: false, pin: null };
     this._timerRender();
@@ -1327,6 +1334,119 @@ class DeltaCP2000Card extends HTMLElement {
       pin.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ok(); } });
       setTimeout(() => pin.focus(), 50);
     }
+  }
+
+
+  /* ---------------- alert settings (ALRT key) ---------------- */
+
+  _alertIds() {
+    const a = this._config.alerts || {};
+    return {
+      low: a.low_bar || "input_number.pump_alert_low_bar",
+      minutes: a.low_minutes || "input_number.pump_alert_low_minutes",
+      stopped: a.when_stopped || "input_boolean.pump_alert_low_when_stopped",
+      mute: a.mute || "input_boolean.pump_alerts_mute",
+      active: a.active || "input_boolean.pump_alert_low_active",
+      lowNow: a.low_sensor || "binary_sensor.pump_low_pressure",
+      script: a.script || "script.pump_alert_send",
+    };
+  }
+
+  _alertsToggle() {
+    if (this._am) { this._am = null; this._alertsRender(); return; }
+    const a = this._alertIds();
+    if (!this._hass || !this._hass.states[a.low] || !this._hass.states[a.mute]) {
+      this._toast("Alerts not set up — install pump_alerts.yaml (see the README)");
+      return;
+    }
+    if (this._tm) { this._tm = null; this._timerRender(); }
+    this._am = { pin: null };
+    this._alertsRender();
+  }
+
+  _alertsGuard(fn, what) {
+    if (this._timerUnlocked()) return fn();
+    this._am.pin = fn; this._am.pinFor = what;
+    this._alertsRender();
+    this._toast(`Enter the card PIN to ${what}`);
+  }
+
+  _alertsStatus() {
+    const a = this._alertIds(), st = (id) => this._hass.states[id];
+    const low = parseFloat((st(a.low) || {}).state), min = parseFloat((st(a.minutes) || {}).state);
+    const fbId = this._config.entities && this._config.entities.pid_feedback;
+    const fb = fbId && this._hass.states[fbId] ? parseFloat(this._hass.states[fbId].state) : NaN;
+    const now = Number.isFinite(fb) ? ` · now ${fb.toFixed(2)} bar` : "";
+    if (st(a.mute) && st(a.mute).state === "on") return "🔕 ALL ALERTS MUTED — no messages are sent";
+    if (st(a.active) && st(a.active).state === "on") return `⚠ Low-pressure alarm active${now}`;
+    if (st(a.lowNow) && st(a.lowNow).state === "on") return `Pressure below ${low.toFixed(1)} bar — alarm after ${Number.isFinite(min) ? min : "?"} min${now}`;
+    if (!(low > 0)) return `Trips and lost contact are reported. Low-pressure alarm is OFF (0 bar)${now}`;
+    return `Alarm if below ${low.toFixed(1)} bar for ${Number.isFinite(min) ? min : "?"} min${now}. Trips and lost contact are always reported.`;
+  }
+
+  _alertsLive() {
+    const r = this.shadowRoot, a = this._alertIds(), st = (id) => this._hass.states[id];
+    const set = (id, v) => { const e = r.getElementById(id); if (e) e.textContent = v; };
+    set("a_stat", this._alertsStatus());
+    const v = (id, d) => { const x = parseFloat((st(id) || {}).state); return Number.isFinite(x) ? x.toFixed(d) : "—"; };
+    set("a_low", v(a.low, 1)); set("a_min", v(a.minutes, 0));
+    const on = (id) => !!st(id) && st(id).state === "on";
+    const m = r.getElementById("a_mute"); if (m) { m.classList.toggle("on", !on(a.mute)); m.textContent = on(a.mute) ? "MUTED" : "ALERTS ON"; }
+    const w = r.getElementById("a_stop"); if (w) { w.classList.toggle("on", on(a.stopped)); w.textContent = on(a.stopped) ? "YES" : "NO"; }
+  }
+
+  _alertsRender() {
+    const el = this.shadowRoot && this.shadowRoot.getElementById("apanel");
+    if (!el) return;
+    const am = this._am;
+    if (!am) { el.hidden = true; el.innerHTML = ""; return; }
+    const a = this._alertIds();
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="th"><span class="tt">PUMP ALERTS</span>
+        <button class="tbtn tog" id="a_mute">—</button>
+        <button class="tbtn tx" id="a_close" title="Close">✕</button></div>
+      <div class="tstat" id="a_stat">—</div>
+      <div class="arow"><span>Low pressure below</span>
+        <button class="tbtn an" data-n="low" data-d="-1">−</button><b id="a_low">—</b><small>bar</small><button class="tbtn an" data-n="low" data-d="1">+</button></div>
+      <div class="arow"><span>for</span>
+        <button class="tbtn an" data-n="min" data-d="-1">−</button><b id="a_min">—</b><small>min</small><button class="tbtn an" data-n="min" data-d="1">+</button></div>
+      <div class="arow two"><span>Also when the pumps are stopped</span><button class="tbtn tog" id="a_stop">—</button></div>
+      <div class="thint">0 bar = no low-pressure alarm. Messages go to every phone / tablet with the Home Assistant app on this site.</div>
+      ${am.pin ? `<div class="tpinlbl">Enter the card PIN to ${this._esc_(am.pinFor || "change this")}</div>
+           <div class="tpin"><input type="password" id="a_pin" class="ttime" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="tbtn save dirty" id="a_pinok">OK</button><button class="tbtn" id="a_pincancel">Cancel</button></div>`
+        : `<div class="tact"><button class="tbtn" id="a_test">SEND TEST MESSAGE</button></div>`}`;
+    const $ = (id) => el.querySelector(`#${id}`);
+    $("a_close").onclick = () => { this._am = null; this._alertsRender(); };
+    const svc = (d, s, data, ok) => this._hass.callService(d, s, data).then(() => ok && this._toast(ok)).catch((e) => this._toast(`Alerts: ${e.message || e}`));
+    $("a_mute").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.mute },
+      `Alerts ${this._hass.states[a.mute].state === "on" ? "ON" : "MUTED"}`), "mute / unmute alerts");
+    $("a_stop").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.stopped }), "change this");
+    el.querySelectorAll(".an").forEach((b) => (b.onclick = () => this._alertsGuard(() => {
+      const id = b.dataset.n === "low" ? a.low : a.minutes, st = this._hass.states[id];
+      const step = Number(st.attributes.step) || (b.dataset.n === "low" ? 0.1 : 1);
+      const lo = Number(st.attributes.min ?? 0), hi = Number(st.attributes.max ?? 999);
+      const v = Math.min(hi, Math.max(lo, Math.round((parseFloat(st.state) + Number(b.dataset.d) * step) / step) * step));
+      return svc("input_number", "set_value", { entity_id: id, value: Number(v.toFixed(2)) });
+    }, "change the alarm")));
+    if ($("a_test")) $("a_test").onclick = () => this._alertsGuard(() => {
+      if (!this._hass.states[a.script]) return this._toast(`${a.script} not found — install pump_alerts.yaml`);
+      return svc("script", "turn_on", { entity_id: a.script, variables: { title: "🔔 Test – pump alerts", message: `Test from ${this._config.name} (${new Date().toLocaleTimeString()}). If you see this, alerts work.`, tag: "pump_test" } }, "Test message sent");
+    }, "send a test message");
+    if (am.pin) {
+      const pin = $("a_pin");
+      const ok = () => {
+        if (String(pin.value) === String(this._config.pin)) {
+          this._pinUntil = Date.now() + 10 * 60 * 1000;
+          const fn = am.pin; am.pin = null; this._alertsRender(); fn();
+        } else { this._toast("Wrong PIN"); pin.value = ""; pin.focus(); }
+      };
+      $("a_pinok").onclick = ok;
+      $("a_pincancel").onclick = () => { am.pin = null; this._alertsRender(); };
+      pin.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ok(); } });
+      setTimeout(() => pin.focus(), 50);
+    }
+    this._alertsLive();
   }
 
   /* ---------------- settings menu (MENU key) ---------------- */
@@ -1774,6 +1894,7 @@ class DeltaCP2000Card extends HTMLElement {
       const b = $(`k_${k}`);
       if (b) b.classList.toggle("lit", this._keyActive(k));
     }
+    if (this._am && this.shadowRoot.getElementById("a_stat")) this._alertsLive();
     if (this._tm && $("t_stat")) {
       set("t_stat", this._timerSummary(false));
       const en = this._timerEnabled();
@@ -1907,6 +2028,11 @@ class DeltaCP2000Card extends HTMLElement {
       .tpanel .tact .tbtn { flex: 1; }
       .tpanel .tpin { display: flex; gap: 6px; margin-top: 6px; }
       .tpanel .tpin .ttime { flex: 1; }
+      .tpanel .arow { display: grid; grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+      .tpanel .arow.two { grid-template-columns: 1fr auto; }
+      .tpanel .arow b { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; }
+      .tpanel .arow small { opacity: .7; min-width: 24px; }
+      .tpanel .an { padding: 6px 12px; font-size: 16px; }
       .tpanel .tpinlbl { margin-top: 10px; font-size: 12px; font-weight: 700; color: #ffb020; }
       .tpanel .save { background: #2a2d32; color: #8a94a3; }
       .tpanel .save.dirty { background: var(--vfd-accent); color: #fff; }
