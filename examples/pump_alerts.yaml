@@ -1,0 +1,222 @@
+# ---------------------------------------------------------------------------
+# Pump alerts — Hamlet Elektries  (Delta CP2000 + Hamlet "Single Pump V9" program)
+#
+# Push notifications (Home Assistant app) when
+#   * a pump TRIPS          (drive fault code not 0, or the program's fault flag)
+#   * the pressure stays LOW (below a set value for a set number of minutes)
+#   * the pumps stop ANSWERING on RS-485 for 5 minutes
+# and an "all OK again" message when each clears.
+#
+# Settings (dashboard / card / Settings > Helpers):
+#   input_number.pump_alert_low_bar        alert below this pressure (0 = off)
+#   input_number.pump_alert_low_minutes    ... for this many minutes
+#   input_boolean.pump_alert_low_when_stopped   off = low-pressure alert only while a pump runs
+#   input_boolean.pump_alerts_mute         on = no messages (e.g. during maintenance)
+#
+# WHO GETS THE MESSAGES: the 'targets' list in script.pump_alert_send below
+# (notify.mobile_app_<phone> — see Settings > Devices > Mobile App).
+# Android: the messages use the notification channel "Pump alarms"; in the phone's
+# app settings you can give that channel its own loud sound.
+#
+# Works for one or two pumps (pump 2 = sensor.pump2_* / vfd2_*; missing ones are ignored).
+# No 'initial:' on purpose: Home Assistant keeps the settings after a restart.
+# ---------------------------------------------------------------------------
+
+input_number:
+  pump_alert_low_bar:
+    name: Pump alert - low pressure below
+    min: 0
+    max: 10
+    step: 0.1
+    unit_of_measurement: bar
+    mode: box
+    icon: mdi:gauge-low
+  pump_alert_low_minutes:
+    name: Pump alert - low pressure for
+    min: 1
+    max: 120
+    step: 1
+    unit_of_measurement: min
+    mode: box
+    icon: mdi:timer-alert-outline
+
+input_boolean:
+  pump_alert_low_when_stopped:
+    name: Pump alert - low pressure also when the pumps are stopped
+    icon: mdi:pump-off
+  pump_alerts_mute:
+    name: Pump alerts - mute
+    icon: mdi:bell-off
+  pump_alert_low_active:
+    name: Pump alert - low pressure alert sent
+    icon: mdi:alert
+
+template:
+  - binary_sensor:
+      - name: pump low pressure            # binary_sensor.pump_low_pressure
+        unique_id: pump_low_pressure
+        icon: mdi:gauge-low
+        # system pressure = the higher of the two pump sensors (one faulty sensor reading 0 does not alarm)
+        state: >
+          {% set lim = states('input_number.pump_alert_low_bar') | float(0) %}
+          {% set p = [states('sensor.pump_pressure'), states('sensor.pump2_pressure')] | select('is_number') | map('float') | list %}
+          {% set running = [states('sensor.vfd_output_frequency'), states('sensor.vfd2_output_frequency')] | select('is_number') | map('float') | select('gt', 0.5) | list | count > 0 %}
+          {{ lim > 0 and p | count > 0 and (p | max) < lim and (running or is_state('input_boolean.pump_alert_low_when_stopped', 'on')) }}
+
+script:
+  pump_alert_send:
+    alias: Pump alert - send
+    mode: queued
+    fields:
+      title: { description: Title }
+      message: { description: Message }
+      tag: { description: Notification tag (same tag replaces the previous message) }
+      critical: { description: true = alarm (high priority) }
+    variables:
+      targets:                       # <-- the phones / tablets that get the alerts
+        - notify.mobile_app_YOUR_PHONE
+    sequence:
+      - condition: state
+        entity_id: input_boolean.pump_alerts_mute
+        state: "off"
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "{{ tag }}"
+      - repeat:
+          for_each: "{{ targets }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+                data:
+                  tag: "{{ tag }}"
+                  channel: "{{ 'Pump alarms' if critical | default(false) else 'Pump info' }}"
+                  importance: "{{ 'high' if critical | default(false) else 'default' }}"
+                  priority: "{{ 'high' if critical | default(false) else 'normal' }}"
+                  ttl: 0
+                  clickAction: /dashboard-pompe/0
+
+automation:
+  # ---- 1. a pump trips ----
+  - id: pump_alert_trip
+    alias: Pump alert - trip
+    mode: queued
+    triggers:
+      - { trigger: template, id: "1", value_template: "{{ states('sensor.vfd_fault_code') | int(0) != 0 or is_state('binary_sensor.pump_fault', 'on') }}", for: { seconds: 10 } }
+      - { trigger: template, id: "2", value_template: "{{ states('sensor.vfd2_fault_code') | int(0) != 0 or is_state('binary_sensor.pump2_fault', 'on') }}", for: { seconds: 10 } }
+    variables:
+      n: "{{ trigger.id }}"
+      d: "{{ 'vfd' if n == '1' else 'vfd2' }}"
+      p: "{{ 'pump' if n == '1' else 'pump2' }}"
+      code: "{{ states('sensor.' ~ d ~ '_fault_code') | int(0) }}"
+      what: >
+        {% set faults = {1: "ocA Over-current during acceleration", 2: "ocd Over-current during deceleration", 3: "ocn Over-current at constant speed", 4: "GFF Ground fault", 5: "occ IGBT short circuit", 6: "ocS Over-current at stop", 7: "ovA Over-voltage during acceleration", 8: "ovd Over-voltage during deceleration", 9: "ovn Over-voltage at constant speed", 10: "ovS Over-voltage at stop", 11: "LvA Low voltage during acceleration", 12: "Lvd Low voltage during deceleration", 13: "Lvn Low voltage at constant speed", 14: "LvS Low voltage at stop", 15: "OrP Input phase loss", 16: "oH1 IGBT over-heat", 17: "oH2 Capacitor over-heat", 18: "tH1o IGBT temperature sensor error", 19: "tH2o Capacitor temperature sensor error", 21: "oL Drive overload", 22: "EoL1 Motor 1 overload", 23: "EoL2 Motor 2 overload", 24: "oH3 Motor over-heat (PTC)", 26: "ot1 Over-torque 1", 27: "ot2 Over-torque 2", 28: "uC Under-current (possible dry run)", 30: "cF1 EEPROM write error", 31: "cF2 EEPROM read error", 33: "cd1 U-phase current detection error", 34: "cd2 V-phase current detection error", 35: "cd3 W-phase current detection error", 36: "Hd0 cc hardware error", 37: "Hd1 oc hardware error", 38: "Hd2 ov hardware error", 39: "Hd3 GFF hardware error", 40: "AUE Auto-tuning error", 41: "AFE PID feedback loss", 48: "ACE Analog current input (ACI) loss", 49: "EF External fault", 50: "EF1 Emergency stop", 51: "bb External base block", 52: "Pcod Password locked", 54: "CE1 Modbus: illegal function code", 55: "CE2 Modbus: illegal data address", 56: "CE3 Modbus: illegal data value", 57: "CE4 Modbus: slave device failure", 58: "CE10 Modbus communication time-out", 59: "CP10 Keypad communication time-out", 60: "bF Braking chopper fault", 63: "oSL Over-slip", 64: "ryF Soft-charge relay error", 82: "OPHL Output phase loss (U)", 83: "OPHL Output phase loss (V)", 84: "OPHL Output phase loss (W)"} %}
+        {{ faults.get(code, 'fault code ' ~ code) if code else 'pump program fault (check the card / drive screen)' }}
+    actions:
+      - action: script.pump_alert_send
+        data:
+          title: "⚠️ Pump {{ n }} TRIPPED"
+          message: >
+            {{ what }}. Pressure {{ states('sensor.' ~ p ~ '_pressure') }} bar, {{ now().strftime('%H:%M') }}.
+          tag: "pump{{ n }}_trip"
+          critical: true
+
+  - id: pump_alert_trip_clear
+    alias: Pump alert - trip cleared
+    mode: queued
+    triggers:
+      - { trigger: template, id: "1", value_template: "{{ states('sensor.vfd_fault_code') | int(-1) == 0 and is_state('binary_sensor.pump_fault', 'off') }}", for: { seconds: 30 } }
+      - { trigger: template, id: "2", value_template: "{{ states('sensor.vfd2_fault_code') | int(-1) == 0 and is_state('binary_sensor.pump2_fault', 'off') }}", for: { seconds: 30 } }
+    conditions:
+      # only after a trip message (the template above is also true at start-up)
+      - condition: template
+        value_template: "{{ (as_timestamp(now()) - as_timestamp(state_attr('automation.pump_alert_trip', 'last_triggered') or 0)) < 86400 }}"
+    actions:
+      - action: script.pump_alert_send
+        data:
+          title: "✅ Pump {{ trigger.id }} fault cleared"
+          message: "Pump {{ trigger.id }} has no fault any more ({{ now().strftime('%H:%M') }})."
+          tag: "pump{{ trigger.id }}_trip"
+
+  # ---- 2. pressure low for too long ----
+  - id: pump_alert_low_pressure
+    alias: Pump alert - low pressure
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.pump_low_pressure
+        to: "on"
+        for:
+          minutes: "{{ states('input_number.pump_alert_low_minutes') | int(5) }}"
+    actions:
+      - action: input_boolean.turn_on
+        target: { entity_id: input_boolean.pump_alert_low_active }
+      - action: script.pump_alert_send
+        data:
+          title: "⚠️ Low pressure"
+          message: >
+            Pressure below {{ states('input_number.pump_alert_low_bar') }} bar for {{ states('input_number.pump_alert_low_minutes') }} min.
+            Pump 1: {{ states('sensor.pump_pressure') }} bar, {{ states('sensor.vfd_output_frequency') }} Hz{% if states('sensor.pump2_pressure') | is_number %} · Pump 2: {{ states('sensor.pump2_pressure') }} bar, {{ states('sensor.vfd2_output_frequency') }} Hz{% endif %}.
+          tag: pump_low_pressure
+          critical: true
+
+  - id: pump_alert_low_pressure_clear
+    alias: Pump alert - pressure OK again
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.pump_low_pressure
+        to: "off"
+        for: { minutes: 1 }
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pump_alert_low_active
+        state: "on"
+    actions:
+      - action: input_boolean.turn_off
+        target: { entity_id: input_boolean.pump_alert_low_active }
+      - action: script.pump_alert_send
+        data:
+          title: "✅ Pressure OK again"
+          message: >
+            Pump 1: {{ states('sensor.pump_pressure') }} bar{% if states('sensor.pump2_pressure') | is_number %} · Pump 2: {{ states('sensor.pump2_pressure') }} bar{% endif %} ({{ now().strftime('%H:%M') }}).
+          tag: pump_low_pressure
+
+  # ---- 3. pumps not answering on RS-485 ----
+  - id: pump_alert_comms
+    alias: Pump alert - no communication
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.vfd_output_frequency
+        to: unavailable
+        for: { minutes: 5 }
+    actions:
+      - action: script.pump_alert_send
+        data:
+          title: "⚠️ No contact with the pumps"
+          message: "Home Assistant has had no answer from the pumps for 5 minutes (Waveshare / RS-485 / power). The pumps may still be running on their own program."
+          tag: pump_comms
+          critical: true
+
+  - id: pump_alert_comms_clear
+    alias: Pump alert - communication back
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.vfd_output_frequency
+        from: unavailable
+        for: { minutes: 1 }
+    conditions:
+      - condition: template
+        value_template: "{{ (as_timestamp(now()) - as_timestamp(state_attr('automation.pump_alert_comms', 'last_triggered') or 0)) < 86400 }}"
+    actions:
+      - action: script.pump_alert_send
+        data:
+          title: "✅ Pumps answering again"
+          message: "Contact with the pumps is back ({{ now().strftime('%H:%M') }})."
+          tag: pump_comms

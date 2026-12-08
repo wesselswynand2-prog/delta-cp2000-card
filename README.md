@@ -238,6 +238,21 @@ Runs in Home Assistant (an automation), so it works with the dashboard closed. N
 
 While the slave's start or stop delay is running, the Pump House card shows a countdown (e.g. *⏱ Pump 1 starts in 1:22*) with a progress bar. It reads `binary_sensor.pump_house_assist_start` / `binary_sensor.pump_house_assist_stop` from the controller file (v1.15.0 or newer of `pump_house_controller.yaml`).
 
+## Pump alerts (push notifications)
+
+[`examples/pump_alerts.yaml`](examples/pump_alerts.yaml) sends a message to your phones (Home Assistant app) when
+
+- a pump **trips** — with the fault in words, e.g. *"⚠️ Pump 1 TRIPPED — oL Drive overload. Pressure 0.4 bar, 14:32"*,
+- the pressure stays **below a set value for a set time** (by default only while a pump runs, so a night stop does not alarm),
+- the pumps **stop answering** on RS-485 for 5 minutes,
+
+and an *"all OK again"* message when each clears. One file for one or two pumps.
+
+Install: put the file in `/config/packages/`, set your phones in the `targets:` list of `script.pump_alert_send`
+(`notify.mobile_app_<phone>`, see *Settings → Devices → Mobile App*), restart, then set
+*Pump alert – low pressure below* (bar, 0 = off) and *… for* (minutes). *Pump alerts – mute* silences everything, e.g. during maintenance.
+On Android the alarms use the notification channel **Pump alarms** — give it a loud sound in the phone's app settings.
+
 ## History card
 
 `custom:hamlet-history-card` — several pump values over 6 h / 1 d / 3 d / 7 d in one chart, **each line on its own scale** (the left axis belongs to the first visible line). Hover or touch to read every value at that moment; tap a legend item to hide / show its line. The legend shows the value now and the highest / lowest over the period.
