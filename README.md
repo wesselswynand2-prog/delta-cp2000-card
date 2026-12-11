@@ -266,6 +266,11 @@ hours: 24          # 6, 24, 72 or 168
 #   - entity: sensor.pump_pressure
 #     name: Pressure
 #     color: "#3b8beb"
+#     group: bar     # lines with the same group share one scale
+#   - entity: sensor.pump_setpoint
+#     name: Setpoint
+#     group: bar
+#     dashed: true
 ```
 
 Uses Home Assistant's recorder history (kept 10 days by default).

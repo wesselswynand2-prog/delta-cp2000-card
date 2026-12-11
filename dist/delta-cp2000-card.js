@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.20.0";
+const CARD_VERSION = "1.21.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -2764,7 +2764,8 @@ const HH_PUMP = (n) => {
   const d = n === 2 ? "vfd2" : "vfd", p = n === 2 ? "pump2" : "pump";
   return [
     { entity: `sensor.${p}_power`, name: "Power" },
-    { entity: `sensor.${p}_pressure`, name: "Pressure" },
+    { entity: `sensor.${p}_pressure`, name: "Pressure", group: "bar" },
+    { entity: `sensor.${p}_setpoint`, name: "Setpoint", group: "bar", dashed: true, color: "#9fd0ff" },
     { entity: `sensor.${d}_output_current`, name: "Amps" },
     { entity: `sensor.${d}_output_frequency`, name: "Hz" },
     { entity: `sensor.${d}_igbt_temperature`, name: "IGBT temp" },
@@ -2912,8 +2913,15 @@ class HamletHistoryCard extends HTMLElement {
       if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
       const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
       if (nums.length && Math.min(...nums) >= 0 && lo < 0) lo = 0;
-      return { e, vals, lo, hi };
+      return { e, vals, lo, hi, has: nums.length > 0 };
     });
+    // lines with the same `group` share one scale (e.g. pressure + setpoint)
+    const grp = {};
+    for (const l of lines) if (l.e.group && l.has) {
+      const g = grp[l.e.group] || (grp[l.e.group] = { lo: Infinity, hi: -Infinity });
+      g.lo = Math.min(g.lo, l.lo); g.hi = Math.max(g.hi, l.hi);
+    }
+    for (const l of lines) if (l.e.group && grp[l.e.group]) { l.lo = grp[l.e.group].lo; l.hi = grp[l.e.group].hi; }
     const x = (b) => padL + (b / (N - 1)) * iw;
     const y = (v, l) => padT + ih - ((v - l.lo) / (l.hi - l.lo)) * ih;
     const path = (l) => {
@@ -2945,7 +2953,7 @@ class HamletHistoryCard extends HTMLElement {
       <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" id="svg">
         <defs>${lines.map((l, i) => `<linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${l.e.color}" stop-opacity=".28"/><stop offset="1" stop-color="${l.e.color}" stop-opacity="0"/></linearGradient>`).join("")}</defs>
         ${yTicks}${xTicks}
-        ${lines.map((l, i) => { const d = path(l); return d ? `${i === 0 ? `<path d="${d}L${x(N - 1)},${padT + ih}L${padL},${padT + ih}Z" fill="url(#g${i})" stroke="none"/>` : ""}<path d="${d}" class="ln" stroke="${l.e.color}"/>` : ""; }).join("")}
+        ${lines.map((l, i) => { const d = path(l); return d ? `${i === 0 ? `<path d="${d}L${x(N - 1)},${padT + ih}L${padL},${padT + ih}Z" fill="url(#g${i})" stroke="none"/>` : ""}<path d="${d}" class="ln" stroke="${l.e.color}"${l.e.dashed ? ' stroke-dasharray="6 4"' : ""}/>` : ""; }).join("")}
         <line id="cur" x1="0" x2="0" y1="${padT}" y2="${padT + ih}" class="cur" visibility="hidden"/>
         <rect x="${padL}" y="${padT}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>
       </svg>
