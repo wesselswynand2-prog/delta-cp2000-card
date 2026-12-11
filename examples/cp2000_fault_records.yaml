@@ -1,0 +1,56 @@
+# Delta CP2000 – the drive's own fault memory (last 6 faults, newest first)
+# Parameters 06-17 … 06-22  →  Modbus address 6*256+17 = 1553 … 1558
+#
+# These lines go UNDER `sensors:` OF YOUR EXISTING MODBUS HUB (the one the
+# drive already uses). A second hub with the same host/port will not load.
+#
+# The card finds them by name: if the card's fault sensor is
+#   sensor.vfd_fault_code      →  it looks for sensor.vfd_fault_record_1 … _6
+#   sensor.pomp_1_fault_code   →  it looks for sensor.pomp_1_fault_record_1 … _6
+# so start each name with the same words as the fault code sensor.
+# (Or list them on the card:  fault_records: [sensor.a, sensor.b, …])
+#
+# Two drives? Copy the block, change `slave:` and the names (pomp_2_…).
+
+      - name: "VFD fault record 1"
+        unique_id: vfd_fault_record_1
+        slave: 1
+        address: 1553        # 06-17  most recent
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: "VFD fault record 2"
+        unique_id: vfd_fault_record_2
+        slave: 1
+        address: 1554        # 06-18
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: "VFD fault record 3"
+        unique_id: vfd_fault_record_3
+        slave: 1
+        address: 1555        # 06-19
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: "VFD fault record 4"
+        unique_id: vfd_fault_record_4
+        slave: 1
+        address: 1556        # 06-20
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: "VFD fault record 5"
+        unique_id: vfd_fault_record_5
+        slave: 1
+        address: 1557        # 06-21
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: "VFD fault record 6"
+        unique_id: vfd_fault_record_6
+        slave: 1
+        address: 1558        # 06-22  oldest
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300

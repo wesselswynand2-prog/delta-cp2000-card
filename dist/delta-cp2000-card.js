@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.19.0";
+const CARD_VERSION = "1.20.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -96,6 +96,7 @@ const FUNCTIONS = [
   ["settings", "Settings menu (pump program + drive parameters)"],
   ["timer", "Pump timer (start / stop times per weekday)"],
   ["alerts", "Alert settings (low pressure, mute, test)"],
+  ["faults", "Fault log (trips with time + drive memory)"],
   ["preset", "Preset speed (Hz in 'Value')"],
   ["run", "Drive RUN"],
   ["stop", "Drive STOP"],
@@ -114,7 +115,7 @@ const FUNCTIONS = [
 const KEY_DEFAULTS = {
   f1: { label: "ALRT", function: "alerts" },
   f2: { label: "POWR", function: "page_power" },
-  f3: { label: "MOTR", function: "page_motor" },
+  f3: { label: "FLTS", function: "faults" },
   f4: { label: "INFO", function: "page_info" },
   menu: { function: "settings" },
   hand: { function: "none" },
@@ -468,7 +469,7 @@ class DeltaCP2000Card extends HTMLElement {
       keys: {
         f1: { label: "ALRT", function: "alerts" },
         f2: { label: "POWR", function: "page_power" },
-        f3: { label: "MOTR", function: "page_motor" },
+        f3: { label: "FLTS", function: "faults" },
         f4: { label: "INFO", function: "page_info" },
       },
     };
@@ -877,6 +878,7 @@ class DeltaCP2000Card extends HTMLElement {
     if (f === "reset") return "RST";
     if (f === "timer") return "TIMER";
     if (f === "alerts") return "ALRT";
+    if (f === "faults") return "FLTS";
     if (k.entity && this._hass && this._hass.states[k.entity]) {
       const n = this._hass.states[k.entity].attributes.friendly_name || k.entity.split(".")[1];
       return n.toUpperCase();
@@ -890,6 +892,7 @@ class DeltaCP2000Card extends HTMLElement {
     const f = k.function || "none";
     if (f.startsWith("page_")) return this._page === f.slice(5);
     if (f === "timer") { const t = this._timerIds(); const s = this._hass && this._hass.states[t.enable]; return !!s && s.state === "on"; }
+    if (f === "faults") return !!this._fm;
     if (f === "alerts") { const a = this._alertIds(), st = (id) => this._hass && this._hass.states[id]; return (!!st(a.active) && st(a.active).state === "on") || (!!st(a.mute) && st(a.mute).state === "on"); }
     if (["toggle", "turn_on", "turn_off", "more_info"].includes(f) && k.entity && this._hass) {
       const s = this._hass.states[k.entity];
@@ -925,6 +928,7 @@ class DeltaCP2000Card extends HTMLElement {
     }
     if (f === "timer") return this._timerToggle();
     if (f === "alerts") return this._alertsToggle();
+    if (f === "faults") return this._faultsToggle();
     switch (f) {
       case "preset": {
         const v = Number(k.value);
@@ -1045,6 +1049,7 @@ class DeltaCP2000Card extends HTMLElement {
         </div>
         <div class="tpanel" id="tpanel" hidden></div>
         <div class="tpanel" id="apanel" hidden></div>
+        <div class="tpanel" id="fpanel" hidden></div>
       </ha-card>`;
 
     const root = this.shadowRoot;
@@ -1138,6 +1143,7 @@ class DeltaCP2000Card extends HTMLElement {
     this._built = true;
     if (this._tm) this._timerRender();
     if (this._am) this._alertsRender();
+    if (this._fm) this._faultsRender();
   }
 
   _tapBox(b) {
@@ -1231,6 +1237,7 @@ class DeltaCP2000Card extends HTMLElement {
       return;
     }
     if (this._am) { this._am = null; this._alertsRender(); }
+    if (this._fm) { this._fm = null; this._faultsRender(); }
     const st = this._hass.states[this._timerIds().schedule];
     this._tm = { day: (new Date().getDay() + 6) % 7, data: this._timerParse(st.state), dirty: false, pin: null };
     this._timerRender();
@@ -1360,6 +1367,7 @@ class DeltaCP2000Card extends HTMLElement {
       return;
     }
     if (this._tm) { this._tm = null; this._timerRender(); }
+    if (this._fm) { this._fm = null; this._faultsRender(); }
     this._am = { pin: null };
     this._alertsRender();
   }
@@ -1447,6 +1455,138 @@ class DeltaCP2000Card extends HTMLElement {
       setTimeout(() => pin.focus(), 50);
     }
     this._alertsLive();
+  }
+
+
+  /* ---------------- fault log (FLTS key) ---------------- */
+
+  _faultIds() {
+    const e = this._config.entities || {};
+    const f = e.fault || "";
+    let recs = this._config.fault_records;
+    if (!Array.isArray(recs) || !recs.length) {
+      const base = f.replace(/_fault(_code)?$/, "");
+      recs = base && base !== f ? [1, 2, 3, 4, 5, 6].map((n) => `${base}_fault_record_${n}`) : [];
+    }
+    return { fault: f, recs, ctx: [
+      ["Hz", e.output_frequency, 1], ["A", e.output_current, 1], ["V DC", e.dc_bus_voltage, 0], ["°C", e.igbt_temperature, 0],
+    ].filter((c) => c[1]) };
+  }
+
+  _faultName(code) {
+    const c = Number(code);
+    if (!Number.isFinite(c)) return "—";
+    if (c === 0) return "no fault";
+    const fl = FAULTS[c];
+    return fl ? `${fl[0]} – ${fl[1]}` : `fault code ${c}`;
+  }
+
+  _faultsToggle() {
+    if (this._fm) { this._fm = null; this._faultsRender(); return; }
+    const ids = this._faultIds();
+    if (!ids.fault) { this._toast("No fault code sensor set on this card (Drive sensors → fault)"); return; }
+    if (this._tm) { this._tm = null; this._timerRender(); }
+    if (this._am) { this._am = null; this._alertsRender(); }
+    this._fm = { days: this._fmDays || 7, trips: null, err: null, loading: false, seen: null };
+    this._faultsRender();
+    this._faultsLoad();
+  }
+
+  async _faultsLoad() {
+    const fm = this._fm;
+    if (!fm || fm.loading || !this._hass) return;
+    fm.loading = true;
+    const ids = this._faultIds();
+    const end = new Date(), start = new Date(end.getTime() - fm.days * 86400000);
+    const want = [ids.fault, ...ids.ctx.map((c) => c[1])];
+    try {
+      const res = await this._hass.callWS({
+        type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+        entity_ids: want, minimal_response: true, no_attributes: true, significant_changes_only: false,
+      });
+      const rows = (id) => (res[id] || []).map((r) => ({
+        t: r.lu !== undefined ? r.lu * 1000 : r.lc !== undefined ? r.lc * 1000 : Date.parse(r.last_updated || r.last_changed),
+        s: r.s !== undefined ? r.s : r.state,
+      })).sort((a, b) => a.t - b.t);
+      const before = (id, t) => {
+        let v = null;
+        for (const r of rows(id)) { if (r.t >= t) break; const x = parseFloat(r.s); if (Number.isFinite(x)) v = x; }
+        return v;
+      };
+      const trips = [];
+      let last = null, open = null;
+      for (const r of rows(ids.fault)) {
+        const v = parseFloat(r.s);
+        if (!Number.isFinite(v)) continue;                 // unavailable / unknown: keep the last known code
+        if (v > 0 && v !== last) {
+          if (open) open.end = r.t;
+          open = { t: r.t, code: v, end: null, first: last === null && r.t <= start.getTime() + 1000 };
+          trips.push(open);
+        } else if (v === 0 && open) { open.end = r.t; open = null; }
+        last = v;
+      }
+      for (const tr of trips) tr.ctx = ids.ctx.map(([u, id, d]) => { const v = before(id, tr.t); return v === null ? null : `${v.toFixed(d)} ${u}`; }).filter(Boolean);
+      if (this._fm !== fm) return;
+      fm.trips = trips.reverse();
+      fm.err = null;
+    } catch (e) {
+      if (this._fm !== fm) return;
+      fm.err = e.message || e.code || String(e);
+    } finally {
+      fm.loading = false;
+      const st = this._hass.states[ids.fault];
+      fm.seen = st ? st.last_changed : null;
+    }
+    this._faultsRender();
+  }
+
+  _faultsLive() {
+    const fm = this._fm;
+    if (!fm || fm.loading) return;
+    const st = this._hass.states[this._faultIds().fault];
+    if (st && fm.seen && st.last_changed !== fm.seen) this._faultsLoad();   // a new trip / reset came in
+  }
+
+  _faultsRender() {
+    const el = this.shadowRoot && this.shadowRoot.getElementById("fpanel");
+    if (!el) return;
+    const fm = this._fm;
+    if (!fm) { el.hidden = true; el.innerHTML = ""; return; }
+    const ids = this._faultIds();
+    const fmt = (t) => new Date(t).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const dur = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? "< 1 min" : m < 120 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`; };
+    let trips;
+    if (fm.err) trips = `<div class="thint">History not available — ${this._esc_(fm.err)}</div>`;
+    else if (!fm.trips) trips = `<div class="thint">Loading…</div>`;
+    else if (!fm.trips.length) trips = `<div class="fnone">No trips in the last ${fm.days === 1 ? "24 hours" : `${fm.days} days`}</div>`;
+    else trips = fm.trips.slice(0, 50).map((tr) => `
+      <div class="frow${tr.end ? "" : " fopen"}">
+        <div class="ft">${tr.first ? "before " : ""}${fmt(tr.t)}</div>
+        <div class="fd"><b>${this._esc_(this._faultName(tr.code))}</b>
+          <span>${tr.end ? `reset after ${dur(tr.end - tr.t)}` : "STILL TRIPPED"}${tr.ctx.length ? ` · before trip: ${this._esc_(tr.ctx.join(" · "))}` : ""}</span></div>
+      </div>`).join("");
+    const have = ids.recs.filter((id) => this._hass.states[id]);
+    const mem = have.length
+      ? ids.recs.map((id, i) => {
+          const s = this._hass.states[id];
+          const v = s ? parseFloat(s.state) : NaN;
+          return `<div class="frec"><span>${i + 1}</span>${s ? this._esc_(Number.isFinite(v) ? this._faultName(v) : s.state) : "—"}</div>`;
+        }).join("")
+      : `<div class="thint">Not set up — add the fault record sensors (06-17…06-22) from <b>examples/cp2000_fault_records.yaml</b>. Looking for <b>${this._esc_(ids.recs[0] || "sensor.<drive>_fault_record_1")}</b> … _6.</div>`;
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="th"><span class="tt">FAULT LOG</span>
+        ${[1, 7, 30].map((d) => `<button class="tbtn frng${fm.days === d ? " on" : ""}" data-d="${d}">${d === 1 ? "24 h" : `${d} d`}</button>`).join("")}
+        <button class="tbtn tx" id="f_close" title="Close">✕</button></div>
+      <div class="fsub">Trips recorded by Home Assistant</div>
+      <div class="flist">${trips}</div>
+      <div class="fsub">Drive memory — last 6 faults, newest first (no time stored)</div>
+      <div class="fmem">${mem}</div>
+      <div class="thint">Home Assistant keeps history for 10 days unless the recorder's purge_keep_days is set higher.</div>`;
+    el.querySelector("#f_close").onclick = () => { this._fm = null; this._faultsRender(); };
+    el.querySelectorAll(".frng").forEach((b) => (b.onclick = () => {
+      this._fmDays = fm.days = Number(b.dataset.d); fm.trips = null; this._faultsRender(); this._faultsLoad();
+    }));
   }
 
   /* ---------------- settings menu (MENU key) ---------------- */
@@ -1895,6 +2035,7 @@ class DeltaCP2000Card extends HTMLElement {
       if (b) b.classList.toggle("lit", this._keyActive(k));
     }
     if (this._am && this.shadowRoot.getElementById("a_stat")) this._alertsLive();
+    if (this._fm) this._faultsLive();
     if (this._tm && $("t_stat")) {
       set("t_stat", this._timerSummary(false));
       const en = this._timerEnabled();
@@ -2033,6 +2174,17 @@ class DeltaCP2000Card extends HTMLElement {
       .tpanel .arow b { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; }
       .tpanel .arow small { opacity: .7; min-width: 24px; }
       .tpanel .an { padding: 6px 12px; font-size: 16px; }
+      .tpanel .fsub { margin: 12px 0 6px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: .65; }
+      .tpanel .flist { max-height: 260px; overflow-y: auto; }
+      .tpanel .frow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.07); font-size: 12.5px; }
+      .tpanel .frow .ft { opacity: .8; font-variant-numeric: tabular-nums; }
+      .tpanel .frow .fd span { display: block; opacity: .65; font-size: 11.5px; margin-top: 2px; }
+      .tpanel .frow.fopen .fd b { color: #ff6b6b; }
+      .tpanel .fnone { padding: 8px 0; opacity: .7; font-size: 13px; }
+      .tpanel .frec { display: flex; gap: 10px; padding: 4px 0; font-size: 12.5px; border-top: 1px solid rgba(255,255,255,.07); }
+      .tpanel .frec span { opacity: .5; width: 14px; text-align: right; }
+      .tpanel .frng { padding: 4px 9px; font-size: 11px; }
+      .tpanel .frng.on { background: #1e7fd8; color: #fff; }
       .tpanel .tpinlbl { margin-top: 10px; font-size: 12px; font-weight: 700; color: #ffb020; }
       .tpanel .save { background: #2a2d32; color: #8a94a3; }
       .tpanel .save.dirty { background: var(--vfd-accent); color: #fff; }

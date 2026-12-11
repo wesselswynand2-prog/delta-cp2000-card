@@ -1,0 +1,190 @@
+# ESP32 + TTL-RS485 (auto-direction) bridge for a Delta CP2000 drive
+# Hamlet Elektries
+#
+# Wiring
+#   ESP32 3V3   -> module VCC
+#   ESP32 GND   -> module GND
+#   ESP32 TX2 (GPIO17) -> module TXD   (straight through, as printed on the module;
+#   ESP32 RX2 (GPIO16) -> module RXD    if nothing answers, swap these two)
+#   module A+   -> drive SG+
+#   module B-   -> drive SG-
+#   module G    -> drive SGND (recommended on long runs)
+#
+# Only ONE master per RS-485 line: don't put this on a line that a
+# Waveshare / Node-RED / Polar logger is also polling.
+
+esphome:
+  name: vfd-bridge
+  friendly_name: VFD Bridge
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  baud_rate: 0          # keep UART0 free of log noise
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "VFD-Bridge Fallback"
+
+captive_portal:
+
+uart:
+  id: rs485
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 9600       # = drive parameter 09-01
+  data_bits: 8
+  parity: NONE          # must match 09-04 on the drive
+  stop_bits: 1
+
+modbus:
+  id: mb
+  uart_id: rs485
+  send_wait_time: 200ms
+  # auto-direction module: no flow_control_pin needed
+
+modbus_controller:
+  - id: drive
+    address: 1          # = drive parameter 09-00
+    modbus_id: mb
+    update_interval: 2s
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Fault code"
+    id: vfd_fault_code
+    register_type: holding
+    address: 0x2100
+    value_type: U_WORD
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Status word"
+    id: vfd_status
+    register_type: holding
+    address: 0x2101
+    value_type: U_WORD
+    accuracy_decimals: 0
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Frequency command"
+    register_type: holding
+    address: 0x2102
+    value_type: U_WORD
+    unit_of_measurement: Hz
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Output frequency"
+    register_type: holding
+    address: 0x2103
+    value_type: U_WORD
+    unit_of_measurement: Hz
+    device_class: frequency
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Output current"
+    register_type: holding
+    address: 0x2104
+    value_type: U_WORD
+    unit_of_measurement: A
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters: [multiply: 0.01]   # larger frames report 0.1 A: use 0.1 then
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "DC bus voltage"
+    register_type: holding
+    address: 0x2105
+    value_type: U_WORD
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Output voltage"
+    register_type: holding
+    address: 0x2106
+    value_type: U_WORD
+    unit_of_measurement: V
+    device_class: voltage
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "PID feedback"
+    register_type: holding
+    address: 0x220A
+    value_type: U_WORD
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    filters: [multiply: 0.1]
+
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+
+binary_sensor:
+  - platform: template
+    name: "Running"
+    lambda: 'return id(vfd_status).state >= 0 && ((int) id(vfd_status).state & 0x03) == 0x03;'
+  - platform: template
+    name: "Fault"
+    lambda: 'return id(vfd_fault_code).state > 0;'
+
+# Run / stop / speed straight to the drive (2000H / 2001H).
+# Only works when 00-20 / 00-21 are set to RS-485. On Hamlet PLC sites leave
+# these out and write the PLC registers (D394 / D395 / D304) instead.
+button:
+  - platform: template
+    name: "Run"
+    on_press:
+      - lambda: |-
+          auto *c = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(drive), 0x2000, 0x0012);
+          id(drive)->queue_command(c);
+  - platform: template
+    name: "Stop"
+    on_press:
+      - lambda: |-
+          auto *c = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(id(drive), 0x2000, 0x0001);
+          id(drive)->queue_command(c);
+
+number:
+  - platform: modbus_controller
+    modbus_controller_id: drive
+    name: "Set frequency"
+    address: 0x2001
+    value_type: U_WORD
+    unit_of_measurement: Hz
+    min_value: 0
+    max_value: 50
+    step: 0.1
+    multiply: 100
+    mode: box

@@ -356,3 +356,21 @@ Defaults: F1 Main, F2 Power, F3 Motor, F4 Info, MENU = settings menu, HAND = not
 Starting a pump/motor remotely can be dangerous. Make sure site isolation, dry-run protection and local stop are in place before enabling remote control.
 
 MIT licence © Hamlet Elektries
+
+
+## Fault log (F3)
+
+**F3 (FLTS)** opens a FAULT LOG panel under the keypad:
+
+- **Trips recorded by Home Assistant**: date and time of each trip, the
+  fault, how long until it was reset, and the Hz / A / DC bus V just before
+  the trip. Choose 24 h, 7 days or 30 days. This comes from Home Assistant's
+  history of the fault code sensor, which keeps 10 days by default; raise
+  `recorder: purge_keep_days` to keep more.
+- **Drive memory**: the drive's own last 6 faults (parameters 06-17 … 06-22),
+  newest first. The drive keeps these through power cuts but stores no time
+  with them. Add the six sensors from
+  [`examples/cp2000_fault_records.yaml`](examples/cp2000_fault_records.yaml)
+  under your existing Modbus hub.
+
+On existing cards F3 keeps its old function: set **F3 → "Fault log"** in the card editor.
