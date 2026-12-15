@@ -1,0 +1,5 @@
+# Solar VFD card — CP2000 + Photon solar program (needs examples/solar_photon_package.yaml)
+type: custom:hamlet-solar-card
+name: Solar Pump
+pin: "1234"
+# prefix: solar2        # second solar drive

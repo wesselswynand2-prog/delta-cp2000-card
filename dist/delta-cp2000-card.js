@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.21.0";
+const CARD_VERSION = "1.22.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -82,6 +82,9 @@ const DIRS = ["FWD", "REV→FWD", "FWD→REV", "REV"];
 // Settings menu (MENU key): Hamlet Single Pump V9 program (D = PLC register) + drive parameters (P = GG-NN).
 // Generated from one list together with examples/cp2000_pump_plc_package.yaml — keep them in step.
 const MENU_V9 = [{"t": "SETPOINTS (MULTI)", "i": [{"r": "D31", "l": "SP1", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D32", "l": "SP2", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D33", "l": "SP3", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D34", "l": "SP4", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D35", "l": "SP5", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D36", "l": "SP6", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D37", "l": "SP7", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D38", "l": "SP8", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D39", "l": "SP9", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D40", "l": "SP10", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D41", "l": "SP11", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D42", "l": "SP12", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D43", "l": "SP13", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D44", "l": "SP14", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D45", "l": "SP15", "d": 2, "min": 0, "max": 50, "u": "bar"}]}, {"t": "TRANSDUCER", "i": [{"r": "D18", "l": "Max pressure", "d": 2, "min": 0, "max": 50, "u": "bar"}, {"r": "D178", "l": "Feedback det time", "d": 1, "min": 0, "max": 3600, "u": "s"}]}, {"t": "SLEEP & WAKE", "i": [{"r": "D130", "l": "Sleep (% of SP)", "d": 0, "min": 0, "max": 200, "u": "%"}, {"r": "D140", "l": "Wake (% of SP)", "d": 0, "min": 0, "max": 100, "u": "%"}]}, {"t": "PID", "i": [{"r": "D176", "l": "P (default 1.0)", "d": 1, "min": 0, "max": 100}, {"r": "D172", "l": "I (default 1.00)", "d": 2, "min": 0, "max": 100}, {"r": "D174", "l": "D (default 0.00)", "d": 2, "min": 0, "max": 1}]}, {"t": "MOTOR SETUP", "i": [{"r": "D2", "l": "Rated amps", "d": 2, "min": 0, "max": 999, "u": "A"}, {"r": "D272", "l": "Min speed", "d": 2, "min": 0, "max": 50, "u": "Hz"}, {"r": "D250", "l": "No load amps", "d": 2, "min": 0, "max": 999, "u": "A"}, {"r": "D252", "l": "No load delay", "d": 0, "min": 0, "max": 3600, "u": "s"}, {"r": "D249", "l": "Direction", "d": 0, "min": 0, "max": 1, "opts": ["FWD", "REV"]}]}, {"t": "OVER CURRENT STALL", "i": [{"r": "D209", "l": "OC on accel", "d": 1, "min": 0, "max": 999.9, "u": "%"}, {"r": "D205", "l": "OC on normal", "d": 1, "min": 0, "max": 999.9, "u": "%"}]}, {"t": "BOOST", "i": [{"r": "D239", "l": "Boost enable", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}, {"r": "D270", "l": "Boost on", "d": 0, "min": 0, "max": 2, "opts": ["AMPS", "FREQ", "BOTH"]}, {"r": "D260", "l": "Boost freq", "d": 2, "min": 0, "max": 99.99, "u": "Hz"}, {"r": "D123", "l": "Delay to boost", "d": 1, "min": 0, "max": 99.9, "u": "s"}, {"r": "D110", "l": "Boost amps %", "d": 0, "min": 0, "max": 99, "u": "%"}, {"r": "D122", "l": "Boost acc", "d": 2, "min": 0, "max": 99.99, "u": "s"}, {"r": "D124", "l": "Boost dec", "d": 2, "min": 0, "max": 99.99, "u": "s"}]}, {"t": "DRY RUN / RESTART", "i": [{"r": "D16", "l": "Dry run time", "d": 1, "min": 0, "max": 999.9, "u": "s"}, {"r": "D20", "l": "Auto restart", "d": 0, "min": 0, "max": 1, "opts": ["DISABLED", "ENABLED"]}, {"r": "D127", "l": "Restart hours", "d": 0, "min": 0, "max": 23, "u": "h"}, {"r": "D125", "l": "Restart min", "d": 0, "min": 0, "max": 59, "u": "min"}, {"r": "D129", "l": "Restart sec", "d": 0, "min": 0, "max": 59, "u": "s"}]}, {"t": "NO FLOW", "i": [{"r": "D152", "l": "No flow hertz", "d": 2, "min": 0, "max": 50, "u": "Hz"}, {"r": "D150", "l": "No flow det time", "d": 1, "min": 0, "max": 999.9, "u": "s"}]}, {"t": "BURST PIPE", "i": [{"r": "D322", "l": "Burst det time", "d": 0, "min": 0, "max": 99, "u": "s"}, {"r": "D324", "l": "Burst SP", "d": 0, "min": 0, "max": 100}]}, {"t": "PRIME & FILL", "i": [{"r": "D96", "l": "Prime stay on", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}, {"r": "D164", "l": "Priming time", "d": 1, "min": 0, "max": 6553.5, "u": "s"}, {"r": "D158", "l": "Fill time", "d": 1, "min": 0, "max": 3200, "u": "s"}, {"r": "D166", "l": "Filling speed", "d": 2, "min": 0, "max": 60, "u": "Hz"}]}, {"t": "AUTO ACC/DEC", "i": [{"r": "D126", "l": "Accel 1", "d": 2, "min": 0, "max": 999.99, "u": "s"}, {"r": "D128", "l": "Decel", "d": 2, "min": 0, "max": 999.99, "u": "s"}, {"r": "D156", "l": "Accel 2", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}, {"r": "D148", "l": "Accel 2 time", "d": 2, "min": 0, "max": 999.99, "u": "s"}, {"r": "D154", "l": "Acc 2 start", "d": 2, "min": 0, "max": 50, "u": "Hz"}]}, {"t": "MANUAL SPEED", "i": [{"r": "D144", "l": "Manual speed", "d": 2, "min": 3, "max": 650, "u": "Hz"}, {"r": "D266", "l": "Use auto acc/dec", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}]}, {"t": "SLAVE MODE", "i": [{"r": "D332", "l": "Start hertz", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D336", "l": "Start time", "d": 1, "min": 0, "max": 6553.5, "u": "s"}, {"r": "D334", "l": "Stop hertz", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D338", "l": "Stop time", "d": 1, "min": 0, "max": 6553.5, "u": "s"}]}, {"t": "BACKFLUSH", "i": [{"r": "D342", "l": "No. of filters", "d": 0, "min": 0, "max": 4}, {"r": "D348", "l": "% setpoint start", "d": 0, "min": 0, "max": 100, "u": "%"}, {"r": "D346", "l": "BF duration", "d": 1, "min": 0, "max": 6553.5, "u": "s"}, {"r": "D344", "l": "BF interval", "d": 0, "min": 0, "max": 65535}, {"r": "D340", "l": "BF cycle time", "d": 1, "min": 0, "max": 6533.9, "u": "s"}]}, {"t": "DX CONTROL", "i": [{"r": "D358", "l": "Run time", "d": 0, "min": 0, "max": 65535}]}, {"t": "VFD FUNCTIONS", "i": [{"r": "D220", "l": "Run on command", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}, {"r": "D222", "l": "Forced OCSPM", "d": 2, "min": 0, "max": 999.99}, {"r": "D394", "l": "App control", "d": 0, "min": 0, "max": 2, "opts": ["PANEL", "APP AUTO", "APP MAN"]}]}, {"t": "DRIVE: SPEED & RAMPS", "i": [{"r": "P01-00", "l": "01-00 Max output Hz", "d": 2, "min": 0, "max": 599, "u": "Hz"}, {"r": "P01-10", "l": "01-10 Upper limit", "d": 2, "min": 0, "max": 599, "u": "Hz"}, {"r": "P01-11", "l": "01-11 Lower limit", "d": 2, "min": 0, "max": 599, "u": "Hz"}, {"r": "P01-12", "l": "01-12 Accel time 1", "d": 2, "min": 0, "max": 600, "u": "s"}, {"r": "P01-13", "l": "01-13 Decel time 1", "d": 2, "min": 0, "max": 600, "u": "s"}]}, {"t": "DRIVE: MOTOR", "i": [{"r": "P05-01", "l": "05-01 Rated current", "d": 2, "min": 0, "max": 655.35, "u": "A"}, {"r": "P05-02", "l": "05-02 Rated power", "d": 2, "min": 0, "max": 655.35, "u": "kW"}, {"r": "P05-03", "l": "05-03 Rated speed", "d": 0, "min": 0, "max": 65535, "u": "rpm"}, {"r": "P05-04", "l": "05-04 Poles", "d": 0, "min": 2, "max": 20}, {"r": "P06-14", "l": "06-14 Thermal time", "d": 1, "min": 30, "max": 600, "u": "s"}]}, {"t": "DRIVE: PID", "i": [{"r": "P08-00", "l": "08-00 Feedback input", "d": 0, "min": 0, "max": 7}, {"r": "P08-01", "l": "08-01 P gain", "d": 1, "min": 0, "max": 100}, {"r": "P08-02", "l": "08-02 I time", "d": 2, "min": 0, "max": 100, "u": "s"}, {"r": "P08-03", "l": "08-03 D time", "d": 2, "min": 0, "max": 1, "u": "s"}, {"r": "P08-04", "l": "08-04 I upper limit", "d": 1, "min": 0, "max": 100, "u": "%"}, {"r": "P08-05", "l": "08-05 Output limit", "d": 1, "min": 0, "max": 110, "u": "%"}, {"r": "P08-65", "l": "08-65 Target source", "d": 0, "min": 0, "max": 5}]}, {"t": "DRIVE: CONTROL & COMMS", "i": [{"r": "P00-20", "l": "00-20 Freq source", "d": 0, "min": 0, "max": 9}, {"r": "P00-21", "l": "00-21 Run source", "d": 0, "min": 0, "max": 5}, {"r": "P09-00", "l": "09-00 Drive address", "d": 0, "min": 1, "max": 254, "ro": true}, {"r": "P09-01", "l": "09-01 Baud (kbps)", "d": 1, "min": 4.8, "max": 115.2, "ro": true}, {"r": "P09-04", "l": "09-04 Protocol", "d": 0, "min": 0, "max": 17, "ro": true}, {"r": "P09-35", "l": "09-35 PLC address", "d": 0, "min": 1, "max": 254, "ro": true}]}];
+
+// Settings menu for the CP2000 "Photon V2.08.01" SOLAR program (decoded from its HMI project; tools/gen_photon.py)
+const MENU_PHOTON = [{"t": "SETPOINTS", "i": [{"r": "D210", "l": "SP-0", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D211", "l": "SP-1", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D212", "l": "SP-2", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D213", "l": "SP-3", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D214", "l": "SP-4", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D215", "l": "SP-5", "d": 1, "min": 0, "max": 60, "u": "bar"}]}, {"t": "SOLAR / AC", "i": [{"r": "D14", "l": "Solar volts", "d": 0, "min": 0, "max": 999, "u": "V"}, {"r": "D168", "l": "AC manual speed", "d": 2, "min": 0, "max": 60, "u": "Hz"}]}, {"t": "BASIC: MOTOR", "i": [{"r": "D0", "l": "Max speed", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D1", "l": "Min speed", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D74", "l": "Rated amps", "d": 2, "min": 0, "max": 655.35, "u": "A"}, {"r": "D9", "l": "No load amps", "d": 2, "min": 0, "max": 655.35, "u": "A"}, {"r": "D10", "l": "No load delay", "d": 0, "min": 0, "max": 360, "u": "s"}]}, {"t": "BASIC: PUMP", "i": [{"r": "D12", "l": "No-flow delay (DI)", "d": 0, "min": 0, "max": 65535, "u": "s"}]}, {"t": "ADV: VOLTS", "i": [{"r": "D70", "l": "Start volts", "d": 0, "min": 0, "max": 900, "u": "V"}, {"r": "D6", "l": "Critical low volts", "d": 0, "min": 0, "max": 900, "u": "V"}, {"r": "D189", "l": "CV upper", "d": 0, "min": 0, "max": 900, "u": "V"}, {"r": "D190", "l": "CV lower", "d": 0, "min": 0, "max": 900, "u": "V"}]}, {"t": "ADV: PID", "i": [{"r": "D15", "l": "P (default 1.00)", "d": 2, "min": 0, "max": 100}, {"r": "D16", "l": "I (default 1.00)", "d": 2, "min": 0, "max": 100}, {"r": "D17", "l": "D (default 0.00)", "d": 2, "min": 0, "max": 1}]}, {"t": "ADV: PRESSURES", "i": [{"r": "D110", "l": "Sleep level", "d": 2, "min": 0, "max": 200}, {"r": "D111", "l": "Wake level", "d": 2, "min": 0, "max": 200}]}, {"t": "ADV: TRANSDUCER", "i": [{"r": "D123", "l": "Transducer max", "d": 1, "min": 0, "max": 60, "u": "bar"}, {"r": "D75", "l": "Feedback detect time", "d": 1, "min": 0, "max": 3600, "u": "s"}]}, {"t": "ADV: MIN FLOW", "i": [{"r": "D157", "l": "Minimum flow speed", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D158", "l": "Min flow timeout", "d": 0, "min": 0, "max": 32000, "u": "s"}]}, {"t": "ADV: TIME DELAYS", "i": [{"r": "D8", "l": "Restart time", "d": 0, "min": 0, "max": 32000, "u": "s"}, {"r": "D172", "l": "AC on delay", "d": 0, "min": 0, "max": 32000, "u": "s"}, {"r": "D169", "l": "AC LV reset time", "d": 1, "min": 0, "max": 999.9, "u": "s"}, {"r": "D170", "l": "BH reset time", "d": 1, "min": 0, "max": 999.9, "u": "s"}]}, {"t": "ADV: AMP DELAYS", "i": [{"r": "D175", "l": "Sleep amps", "d": 1, "min": 0, "max": 3200, "u": "A"}, {"r": "D176", "l": "Sleep delay", "d": 1, "min": 0, "max": 999.9, "u": "s"}, {"r": "D198", "l": "FOCSP amps", "d": 2, "min": 0, "max": 320, "u": "A"}, {"r": "D200", "l": "Float delay", "d": 1, "min": 0, "max": 999.9, "u": "s"}]}, {"t": "ACC / DEC", "i": [{"r": "D2", "l": "DC acc 1", "d": 2, "min": 0, "max": 655.35, "u": "s"}, {"r": "D3", "l": "DC acc 2", "d": 2, "min": 0, "max": 655.35, "u": "s"}, {"r": "D4", "l": "Changeover", "d": 2, "min": 0, "max": 655.35}, {"r": "D5", "l": "DC dec", "d": 2, "min": 0, "max": 655.35, "u": "s"}, {"r": "D80", "l": "AC acc", "d": 2, "min": 0, "max": 655.35, "u": "s"}, {"r": "D82", "l": "AC / trip dec", "d": 2, "min": 0, "max": 655.35, "u": "s"}]}, {"t": "COOLING FAN", "i": [{"r": "D250", "l": "Fan run delay", "d": 0, "min": 0, "max": 10000, "u": "s"}, {"r": "D255", "l": "IGBT setpoint", "d": 1, "min": 0, "max": 110, "u": "°C"}]}, {"t": "PRIME PUMP", "i": [{"r": "D270", "l": "Priming time", "d": 0, "min": 0, "max": 10000, "u": "s"}, {"r": "D280", "l": "Prime stay on", "d": 0, "min": 0, "max": 1, "opts": ["NO", "YES"]}]}, {"t": "MASTER / SLAVE", "i": [{"r": "D274", "l": "Start hertz", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D275", "l": "Start time", "d": 1, "min": 0, "max": 6553.5, "u": "s"}, {"r": "D276", "l": "Stop hertz", "d": 2, "min": 0, "max": 60, "u": "Hz"}, {"r": "D277", "l": "Stop time", "d": 1, "min": 0, "max": 6553.5, "u": "s"}]}, {"t": "CONTROL / INFO", "i": [{"r": "D37", "l": "Control", "d": 0, "min": 0, "max": 1, "opts": ["LOCAL", "APP"]}, {"r": "D83", "l": "Pressure format", "d": 0, "min": 0, "max": 1}]}];
 
 const PAGES = ["main", "power", "motor", "info", "all"];
 const PAGE_TITLES = { main: "MAIN", power: "POWER", motor: "MOTOR", info: "INFO", all: "ALL VALUES" };
@@ -160,6 +163,9 @@ const LABELS = {
   boost: "Pump program: BOOSTING flag",
   no_load: "Pump program: NO LOAD flag",
   pump_fault: "Pump program: FAULT flag",
+  low_volt: "Solar program: LOW VOLT flag",
+  no_flow: "Solar program: NO FLOW flag",
+  sensor_fault: "Solar program: transducer LOW / OPEN CIRCUIT flag",
   app_mode: "Pump program: APP CONTROL MODE (0 Panel / 1 App Auto / 2 App Man)",
   run_days: "Runtime days",
   run_minutes: "Runtime minutes",
@@ -261,6 +267,7 @@ function buildSchema(config) {
   const program = [
     ent("sleep", ["binary_sensor"]), ent("boost", ["binary_sensor"]), ent("no_load", ["binary_sensor"]),
     ent("pump_fault", ["binary_sensor"]), ent("app_mode", ["sensor", "input_select", "input_number", "number", "select"]),
+    ent("low_volt", ["binary_sensor"]), ent("no_flow", ["binary_sensor"]), ent("sensor_fault", ["binary_sensor"]),
   ];
 
   const control = mode === "modbus"
@@ -628,6 +635,12 @@ class DeltaCP2000Card extends HTMLElement {
     return null;
   }
 
+  _appNames() {
+    const p = this._config.plc || {};
+    if (Array.isArray(p.app_mode_names) && p.app_mode_names.length) return p.app_mode_names;
+    return this._config.program === "photon" ? ["LOCAL", "APP"] : ["PANEL", "APP AUTO", "APP MAN"];
+  }
+
   _flag(key) {
     const st = this._st(key);
     return !!st && st.state === "on";
@@ -991,7 +1004,7 @@ class DeltaCP2000Card extends HTMLElement {
         </div>
         <div class="title">
           <div class="name">${this._esc_(cfg.name)}</div>
-          <div class="model">CP2000 · VFD</div>
+          <div class="model">${this._esc_(this._config.model || "CP2000 · VFD")}</div>
         </div>
 
         <div class="keypad">
@@ -1100,8 +1113,8 @@ class DeltaCP2000Card extends HTMLElement {
       const mode = this._appMode();
       const plc = this._plc();
       if (this._config.entities.app_mode && mode !== null) {
-        const names = ["PANEL", "APP AUTO", "APP MAN"];
-        const next = (mode + 1) % 3;
+        const names = this._appNames();
+        const next = (mode + 1) % names.length;
         const id = this._config.entities.app_mode;
         const dom = id.split(".")[0];
         this._confirmThen(b, () => {
@@ -1597,7 +1610,8 @@ class DeltaCP2000Card extends HTMLElement {
 
   _menuGroups() {
     // drive-parameter groups only need the hub; program groups need the PLC settings
-    return MENU_V9.filter((g) => !g.i[0].r.startsWith("D") || this._plc());
+    const table = this._config.program === "photon" ? MENU_PHOTON : MENU_V9;
+    return table.filter((g) => !g.i[0].r.startsWith("D") || this._plc());
   }
 
   _menuTarget(it) {
@@ -1850,12 +1864,17 @@ class DeltaCP2000Card extends HTMLElement {
     // pump program flags (Single Pump V9)
     const pFault = this._flag("pump_fault"), pSleep = this._flag("sleep"), pBoost = this._flag("boost"), pNoLoad = this._flag("no_load");
     this._pFault = pFault && !commsLost;
-    const progStatus = commsLost ? null : pFault ? "FAULT!!!" : pSleep ? "SLEEP..." : pBoost ? "BOOSTING" : pNoLoad ? "NO LOAD" : null;
+    // solar program flags (Photon)
+    const sLowV = this._flag("low_volt"), sNoFlow = this._flag("no_flow"), sSensor = this._flag("sensor_fault");
+    const progStatus = commsLost ? null : pFault ? "FAULT!!!" : sSensor ? "SENSOR OPEN" : sNoFlow ? "NO FLOW" : sLowV ? "LOW VOLT!" : pSleep ? "SLEEP..." : pBoost ? "BOOSTING" : pNoLoad ? (this._config.program === "photon" ? "UNDERLOAD" : "NO LOAD") : null;
     if (!commsLost && !faulted) {
       if (pFault) { state = "PUMP FAULT"; cls = "fault"; }
+      else if (sSensor) { state = "SENSOR FAULT"; cls = "fault"; }
+      else if (sNoFlow) { state = "NO FLOW"; cls = "fault"; }
+      else if (sLowV) { state = "LOW VOLT"; cls = "standby"; }
       else if (pSleep) { state = "SLEEP"; cls = "standby"; }
       else if (pBoost) { state = "BOOSTING"; cls = "running"; }
-      else if (pNoLoad) { state = "NO LOAD"; cls = "standby"; }
+      else if (pNoLoad) { state = this._config.program === "photon" ? "UNDERLOAD" : "NO LOAD"; cls = "standby"; }
     }
     $("pill").className = `pill ${cls}`;
     set("pilltxt", state);
@@ -1989,7 +2008,7 @@ class DeltaCP2000Card extends HTMLElement {
           ? this._line("run_hours", "T", `${hrs.toFixed(0)}h ${mins.toFixed(0)}m`, "")
           : this._line("run_hours", "h", f(n("run_hours"), 0), "Hr")) +
         (am !== null
-          ? this._line("app_mode", "C", ["PANEL", "APP AUTO", "APP MAN"][am] || String(am), "")
+          ? this._line("app_mode", "C", this._appNames()[am] || String(am), "")
           : this._line("fault", "Er", wcode ? `W${wcode}` : "none", "")) +
         (this._timerExists() ? this._line("", "Tm", this._esc_(this._timerSummary(true)), "") : "");
     } else {
@@ -2024,8 +2043,13 @@ class DeltaCP2000Card extends HTMLElement {
       $("b_app").classList.toggle("on", this._appOn());
       const am = this._appMode();
       if (am !== null) {
-        set("app_l1", am === 0 ? "PANEL" : "APP");
-        set("app_l2", am === 0 ? "CONTROL" : am === 1 ? "AUTO" : "MANUAL");
+        if (this._appNames().length === 2) {
+          set("app_l1", this._appNames()[am] || String(am));
+          set("app_l2", "CONTROL");
+        } else {
+          set("app_l1", am === 0 ? "PANEL" : "APP");
+          set("app_l2", am === 0 ? "CONTROL" : am === 1 ? "AUTO" : "MANUAL");
+        }
       }
     }
     if ($("b_run")) $("b_run").classList.toggle("lit", running && !faulted);
@@ -2406,6 +2430,88 @@ window.customCards.push({
   type: "delta-cp2000-card",
   name: "Delta CP2000 VFD Card",
   description: "Keypad-style status and control for a Delta CP2000 drive over Modbus (Hamlet Elektries)",
+  preview: true,
+  documentationURL: "https://github.com/wesselswynand2-prog/delta-cp2000-card",
+});
+
+/* =====================================================================================
+ * Solar VFD card — CP2000 running the "Photon V2.08.01" solar PLC program
+ * type: custom:hamlet-solar-card  (same engine as the CP2000 card, solar defaults + Photon menu)
+ * ===================================================================================== */
+const SOLAR_DEFAULTS = (pre = "solar") => ({
+  mode: "modbus",
+  name: "Solar Pump",
+  model: "CP2000 · SOLAR",
+  program: "photon",
+  max_frequency: 50,
+  pin: "1234",
+  setpoint_type: "pressure",
+  p_min: 0, p_max: 10, p_step: 0.1, p_unit: "bar",
+  entities: {
+    status: `sensor.${pre}_status_word`,
+    fault: `sensor.${pre}_fault_code`,
+    output_frequency: `sensor.${pre}_output_frequency`,
+    output_current: `sensor.${pre}_output_current`,
+    output_voltage: `sensor.${pre}_output_voltage`,
+    dc_bus_voltage: `sensor.${pre}_dc_bus_voltage`,
+    igbt_temperature: `sensor.${pre}_igbt_temperature`,
+    pid_feedback: `sensor.${pre}_pressure`,
+    pressure_setpoint: `sensor.${pre}_setpoint`,
+    output_power: `sensor.${pre}_power`,
+    sleep: `binary_sensor.${pre}_sleep`,
+    no_load: `binary_sensor.${pre}_under_load`,
+    pump_fault: `binary_sensor.${pre}_program_fault`,
+    low_volt: `binary_sensor.${pre}_low_volt`,
+    no_flow: `binary_sensor.${pre}_no_flow`,
+    sensor_fault: `binary_sensor.${pre}_sensor_fault`,
+    app_mode: `sensor.${pre}_app_control_mode`,
+  },
+  control: { hub: "vfd", slave: 1 },
+  plc: {
+    slave: 2,
+    setpoint_register: 4306,          // D210 SP-0
+    setpoint_scale: 10,               // 0.0 bar
+    app_mode_register: 4133,          // D37 CONTROL 0 LOCAL / 1 APP
+    app_mode_names: ["LOCAL", "APP"],
+    entity_prefix: pre,
+    drive_prefix: pre,
+  },
+  boxes: {
+    box1: { entity: `sensor.${pre}_dc_bus_voltage`, label: "SOLAR DC", decimals: 0 },
+    box2: { entity: `sensor.${pre}_power`, label: "POWER" },
+  },
+  keys: {
+    f1: { label: "ALRT", function: "alerts" },
+    f2: { label: "POWR", function: "page_power" },
+    f3: { label: "FLTS", function: "faults" },
+    f4: { label: "INFO", function: "page_info" },
+  },
+});
+
+class HamletSolarCard extends DeltaCP2000Card {
+  static getStubConfig() {
+    return SOLAR_DEFAULTS();
+  }
+
+  setConfig(config) {
+    const pre = (config && config.prefix) || "solar";
+    const d = SOLAR_DEFAULTS(pre);
+    const merged = {
+      ...d, ...config,
+      entities: { ...d.entities, ...(config.entities || {}) },
+      control: { ...d.control, ...(config.control || {}) },
+      plc: { ...d.plc, ...(config.plc || {}) },
+      boxes: config.boxes || d.boxes,
+      keys: config.keys || d.keys,
+    };
+    super.setConfig(merged);
+  }
+}
+customElements.define("hamlet-solar-card", HamletSolarCard);
+window.customCards.push({
+  type: "hamlet-solar-card",
+  name: "Hamlet Solar VFD Card",
+  description: "Delta CP2000 with the Photon solar pump program: live values, alarms, setpoints and the full settings menu (Hamlet Elektries)",
   preview: true,
   documentationURL: "https://github.com/wesselswynand2-prog/delta-cp2000-card",
 });

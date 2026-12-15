@@ -379,3 +379,58 @@ MIT licence © Hamlet Elektries
   under your existing Modbus hub.
 
 On existing cards F3 keeps its old function: set **F3 → "Fault log"** in the card editor.
+
+## Solar VFD card (CP2000 + Photon solar program)
+
+`custom:hamlet-solar-card` is for a Delta CP2000 running the **"CP2000 Photon V2.08.01" solar
+pump program** (with its Delta TP text-panel HMI). It uses the same keypad, PIN, alerts (F1),
+fault log (F3), timer and history as the CP2000 card, with solar defaults and the Photon menu:
+
+- **LCD:** setpoint, present pressure, Hz, amps, **SOLAR DC volts** and **power**.
+- **Status:** RUNNING / SLEEP / **NO FLOW** / **LOW VOLT** / **UNDERLOAD** / **SENSOR FAULT** / trip.
+- **MENU** (with the PIN): Setpoints SP-0 … SP-5, Solar / AC, Basic motor & pump,
+  Advanced volts / PID / pressures / transducer / min flow / time delays / amp delays,
+  ACC / DEC, Cooling fan, Prime pump, Master / slave, Control (LOCAL / APP).
+- **APP CONTROL** key switches D37 between LOCAL and APP.
+- **Setpoint** (▲▼ ENTER on the main screen) writes **SP-0 (D210)**.
+
+### Install
+1. Modbus package: [`examples/solar_photon_package.yaml`](examples/solar_photon_package.yaml)
+   → `/config/packages/solar_photon.yaml`. Set `host` / `port` to the gateway.
+   Drive = slave 1 (09-00), PLC = slave 2 (09-35).
+   *Already have a Modbus hub on the same gateway?* Copy its `sensors:` and `binary_sensors:`
+   into that hub instead (Home Assistant won't load two hubs on one host/port).
+2. Alerts (optional): [`examples/solar_alerts.yaml`](examples/solar_alerts.yaml) → `/config/packages/`
+   (instead of `pump_alerts.yaml`, not both).
+3. Restart Home Assistant, then add the card:
+
+```yaml
+type: custom:hamlet-solar-card
+name: Solar Pump
+```
+
+Everything else has defaults (`sensor.solar_*`). For a second solar drive use `prefix: solar2`
+and a copy of the package with `solar_` → `solar2_` and other slave numbers.
+
+History chart for the solar pump:
+
+```yaml
+type: custom:hamlet-history-card
+title: Solar pump history
+entities:
+  - { entity: sensor.solar_pressure, name: Pressure, group: bar }
+  - { entity: sensor.solar_setpoint, name: Setpoint, group: bar, dashed: true, color: "#9fd0ff" }
+  - { entity: sensor.solar_dc_bus_voltage, name: PV volts }
+  - { entity: sensor.solar_output_frequency, name: Hz }
+  - { entity: sensor.solar_power, name: Power }
+```
+
+### Good to know
+- The register map comes from the Photon **HMI project**. The PLC program file is packed, so a
+  few live values are best guesses: sensors named `Solar D134 / D86 / D91 / D240 / D158 count /
+  D159 count` and bits `Solar M22 / M40–M42`. Compare them with the drive's HMI on site.
+- The Photon HMI has **no start/stop button**, so the program's run register is unknown. Until
+  it's known, RUN / STOP on the card use the drive's standard RS-485 command (2000H), which only
+  works when 00-21 is set to RS-485.
+- The menu table and the package are generated from one table in
+  [`tools/gen_photon.py`](tools/gen_photon.py). Change it there and run the script.
