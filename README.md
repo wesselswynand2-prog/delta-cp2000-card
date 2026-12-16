@@ -434,3 +434,19 @@ entities:
   works when 00-21 is set to RS-485.
 - The menu table and the package are generated from one table in
   [`tools/gen_photon.py`](tools/gen_photon.py). Change it there and run the script.
+
+
+## WhatsApp alerts
+
+Both alert packages (`pump_alerts.yaml`, `solar_alerts.yaml`) can also send every alert by
+WhatsApp, using your own `rest_command.whatsapp_send` (data: `message`, optional `number`).
+
+1. Make sure `rest_command.whatsapp_send` works (Developer tools → Actions).
+2. Install or update the alert package and restart Home Assistant.
+3. Switch **WhatsApp ON** in the card's **ALRT (F1)** panel, or turn on
+   `input_boolean.pump_alert_whatsapp`. Then press **SEND TEST MESSAGE**.
+
+Messages look like: `*⚠️ Pump 1 TRIPPED* (Vredelust) – ocA Over-current during acceleration. Pressure 0.4 bar, 14:32.`
+The site name comes from Home Assistant's location name (Settings → System → General).
+Without numbers, the rest_command's default number is used. To send to several people,
+fill `whatsapp_numbers: ["27821234567", …]` in `script.pump_alert_send`.

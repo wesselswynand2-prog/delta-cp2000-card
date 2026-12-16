@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.22.0";
+const CARD_VERSION = "1.23.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -1366,6 +1366,7 @@ class DeltaCP2000Card extends HTMLElement {
       minutes: a.low_minutes || "input_number.pump_alert_low_minutes",
       stopped: a.when_stopped || "input_boolean.pump_alert_low_when_stopped",
       mute: a.mute || "input_boolean.pump_alerts_mute",
+      whatsapp: a.whatsapp || "input_boolean.pump_alert_whatsapp",
       active: a.active || "input_boolean.pump_alert_low_active",
       lowNow: a.low_sensor || "binary_sensor.pump_low_pressure",
       script: a.script || "script.pump_alert_send",
@@ -1414,6 +1415,7 @@ class DeltaCP2000Card extends HTMLElement {
     const on = (id) => !!st(id) && st(id).state === "on";
     const m = r.getElementById("a_mute"); if (m) { m.classList.toggle("on", !on(a.mute)); m.textContent = on(a.mute) ? "MUTED" : "ALERTS ON"; }
     const w = r.getElementById("a_stop"); if (w) { w.classList.toggle("on", on(a.stopped)); w.textContent = on(a.stopped) ? "YES" : "NO"; }
+    const wa = r.getElementById("a_wa"); if (wa) { wa.classList.toggle("on", on(a.whatsapp)); wa.textContent = on(a.whatsapp) ? "ON" : "OFF"; }
   }
 
   _alertsRender() {
@@ -1433,6 +1435,7 @@ class DeltaCP2000Card extends HTMLElement {
       <div class="arow"><span>for</span>
         <button class="tbtn an" data-n="min" data-d="-1">−</button><b id="a_min">—</b><small>min</small><button class="tbtn an" data-n="min" data-d="1">+</button></div>
       <div class="arow two"><span>Also when the pumps are stopped</span><button class="tbtn tog" id="a_stop">—</button></div>
+      ${this._hass.states[a.whatsapp] ? `<div class="arow two"><span>Also send by WhatsApp</span><button class="tbtn tog" id="a_wa">—</button></div>` : ""}
       <div class="thint">0 bar = no low-pressure alarm. Messages go to every phone / tablet with the Home Assistant app on this site.</div>
       ${am.pin ? `<div class="tpinlbl">Enter the card PIN to ${this._esc_(am.pinFor || "change this")}</div>
            <div class="tpin"><input type="password" id="a_pin" class="ttime" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="tbtn save dirty" id="a_pinok">OK</button><button class="tbtn" id="a_pincancel">Cancel</button></div>`
@@ -1443,6 +1446,8 @@ class DeltaCP2000Card extends HTMLElement {
     $("a_mute").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.mute },
       `Alerts ${this._hass.states[a.mute].state === "on" ? "ON" : "MUTED"}`), "mute / unmute alerts");
     $("a_stop").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.stopped }), "change this");
+    if ($("a_wa")) $("a_wa").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.whatsapp },
+      `WhatsApp alerts ${this._hass.states[a.whatsapp].state === "on" ? "OFF" : "ON"}`), "switch WhatsApp alerts");
     el.querySelectorAll(".an").forEach((b) => (b.onclick = () => this._alertsGuard(() => {
       const id = b.dataset.n === "low" ? a.low : a.minutes, st = this._hass.states[id];
       const step = Number(st.attributes.step) || (b.dataset.n === "low" ? 0.1 : 1);

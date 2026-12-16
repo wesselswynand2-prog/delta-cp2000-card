@@ -12,6 +12,11 @@
 #   input_number.pump_alert_low_minutes    ... for this many minutes
 #   input_boolean.pump_alert_low_when_stopped   off = low-pressure alert only while a pump runs
 #   input_boolean.pump_alerts_mute         on = no messages (e.g. during maintenance)
+#   input_boolean.pump_alert_whatsapp      on = ALSO send every alert by WhatsApp
+#
+# WHATSAPP: needs a working rest_command.whatsapp_send (data: message, optional number).
+# Numbers: leave 'whatsapp_numbers' empty to use the rest_command's own default number,
+# or list them in script.pump_alert_send below, e.g. ["27821234567", "27831234567"].
 #
 # WHO GETS THE MESSAGES: by default EVERY phone / tablet that has the Home Assistant
 # app connected to this Home Assistant. To send to some only, fill the 'targets' list in
@@ -42,6 +47,9 @@ input_number:
     icon: mdi:timer-alert-outline
 
 input_boolean:
+  pump_alert_whatsapp:
+    name: Pump alerts - also send by WhatsApp
+    icon: mdi:whatsapp
   pump_alert_low_when_stopped:
     name: Pump alert - low pressure also when the pumps are stopped
     icon: mdi:pump-off
@@ -75,6 +83,8 @@ script:
       critical: { description: true = alarm (high priority) }
     variables:
       targets: []                    # empty = every phone / tablet with the HA app; or e.g. [notify.mobile_app_sm_s918b]
+      whatsapp_numbers: []           # empty = rest_command.whatsapp_send's default number; or e.g. ["27821234567"]
+      site: "{{ state_attr('zone.home', 'friendly_name') or 'Home Assistant' }}"
       send_to: >
         {{ targets if targets | count > 0 else
            integration_entities('mobile_app') | select('match', 'device_tracker\\.')
@@ -103,6 +113,26 @@ script:
                   priority: "{{ 'high' if critical | default(false) else 'normal' }}"
                   ttl: 0
                   clickAction: /
+      - if:
+          - condition: state
+            entity_id: input_boolean.pump_alert_whatsapp
+            state: "on"
+        then:
+          - repeat:
+              for_each: "{{ whatsapp_numbers if whatsapp_numbers | count > 0 else ['default'] }}"
+              sequence:
+                - if: "{{ repeat.item == 'default' }}"
+                  then:
+                    - action: rest_command.whatsapp_send
+                      continue_on_error: true
+                      data:
+                        message: "*{{ title }}* ({{ site }}) – {{ message | replace('\n', ' ') | trim }}"
+                  else:
+                    - action: rest_command.whatsapp_send
+                      continue_on_error: true
+                      data:
+                        number: "{{ repeat.item }}"
+                        message: "*{{ title }}* ({{ site }}) – {{ message | replace('\n', ' ') | trim }}"
 
 automation:
   # ---- 1. a pump trips ----
