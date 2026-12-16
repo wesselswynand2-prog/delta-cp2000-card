@@ -19,9 +19,12 @@
 #   input_boolean.pump_alerts_mute         on = no messages (e.g. during maintenance)
 #   input_boolean.pump_alert_whatsapp      on = ALSO send every alert by WhatsApp
 #
+#   input_text.pump_alert_whatsapp_numbers WhatsApp numbers, comma separated (card ALRT panel)
+#
 # WHATSAPP: needs a working rest_command.whatsapp_send (data: message, optional number).
-# Numbers: leave 'whatsapp_numbers' empty to use the rest_command's own default number,
-# or list them in script.pump_alert_send below, e.g. ["27821234567", "27831234567"].
+# Numbers: type them in the card's ALRT panel (or Settings > Helpers), separated by commas,
+# e.g. "082 600 9580, 0831234567" (0.. is changed to 27..). Empty = the rest_command's own
+# default number. They live in Home Assistant, so updating this file keeps them.
 #
 # WHO GETS THE MESSAGES: by default EVERY phone / tablet that has the Home Assistant
 # app connected to this Home Assistant. To send to some only, fill the 'targets' list in
@@ -50,6 +53,12 @@ input_number:
     unit_of_measurement: min
     mode: box
     icon: mdi:timer-alert-outline
+
+input_text:
+  pump_alert_whatsapp_numbers:
+    name: Pump alerts - WhatsApp numbers
+    icon: mdi:whatsapp
+    max: 255
 
 input_boolean:
   pump_alert_whatsapp:
@@ -88,7 +97,19 @@ script:
       critical: { description: true = alarm (high priority) }
     variables:
       targets: []                    # empty = every phone / tablet with the HA app; or e.g. [notify.mobile_app_sm_s918b]
-      whatsapp_numbers: []           # empty = rest_command.whatsapp_send's default number; or e.g. ["27821234567"]
+      whatsapp_numbers: []           # optional fixed list, e.g. ["27821234567"] — normally leave empty and use the helper
+      wa_list: >
+        {% set raw = whatsapp_numbers if whatsapp_numbers | count > 0
+           else (states('input_text.pump_alert_whatsapp_numbers') | replace(';', ',') | replace('\n', ',')).split(',') %}
+        {% set ns = namespace(l=[]) %}
+        {% for n in raw %}
+          {% set d = n | string | regex_replace('[^0-9]', '') %}
+          {% if d | length >= 9 %}
+            {% set d = '27' ~ d[1:] if d[0] == '0' else d %}
+            {% if d not in ns.l %}{% set ns.l = ns.l + [d] %}{% endif %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.l if ns.l | count > 0 else ['default'] }}
       site: "{{ state_attr('zone.home', 'friendly_name') or 'Home Assistant' }}"
       send_to: >
         {{ targets if targets | count > 0 else
@@ -124,7 +145,7 @@ script:
             state: "on"
         then:
           - repeat:
-              for_each: "{{ whatsapp_numbers if whatsapp_numbers | count > 0 else ['default'] }}"
+              for_each: "{{ wa_list }}"
               sequence:
                 - if: "{{ repeat.item == 'default' }}"
                   then:

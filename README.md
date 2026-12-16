@@ -448,5 +448,8 @@ WhatsApp, using your own `rest_command.whatsapp_send` (data: `message`, optional
 
 Messages look like: `*⚠️ Pump 1 TRIPPED* (Vredelust) – ocA Over-current during acceleration. Pressure 0.4 bar, 14:32.`
 The site name comes from Home Assistant's location name (Settings → System → General).
-Without numbers, the rest_command's default number is used. To send to several people,
-fill `whatsapp_numbers: ["27821234567", …]` in `script.pump_alert_send`.
+**Numbers:** type them in the ALRT panel under **WhatsApp numbers** (with the PIN), separated
+by commas, e.g. `082 600 9580, 083 123 4567`. A leading 0 is changed to 27, and spaces, dashes
+and + are ignored. They're kept in `input_text.pump_alert_whatsapp_numbers` (also under
+Settings → Helpers), so updating the alerts file doesn't lose them. Empty = the
+rest_command's own default number.

@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.23.0";
+const CARD_VERSION = "1.24.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -1367,6 +1367,7 @@ class DeltaCP2000Card extends HTMLElement {
       stopped: a.when_stopped || "input_boolean.pump_alert_low_when_stopped",
       mute: a.mute || "input_boolean.pump_alerts_mute",
       whatsapp: a.whatsapp || "input_boolean.pump_alert_whatsapp",
+      waNumbers: a.whatsapp_numbers || "input_text.pump_alert_whatsapp_numbers",
       active: a.active || "input_boolean.pump_alert_low_active",
       lowNow: a.low_sensor || "binary_sensor.pump_low_pressure",
       script: a.script || "script.pump_alert_send",
@@ -1406,6 +1407,18 @@ class DeltaCP2000Card extends HTMLElement {
     return `Alarm if below ${low.toFixed(1)} bar for ${Number.isFinite(min) ? min : "?"} min${now}. Trips and lost contact are always reported.`;
   }
 
+  _waParse(raw) {
+    if (!raw || ["unknown", "unavailable"].includes(raw)) return [];
+    const out = [];
+    for (const part of String(raw).split(/[,;\n]/)) {
+      let d = part.replace(/[^0-9]/g, "");
+      if (d.length < 9) continue;
+      if (d[0] === "0") d = "27" + d.slice(1);
+      if (!out.includes(d)) out.push(d);
+    }
+    return out;
+  }
+
   _alertsLive() {
     const r = this.shadowRoot, a = this._alertIds(), st = (id) => this._hass.states[id];
     const set = (id, v) => { const e = r.getElementById(id); if (e) e.textContent = v; };
@@ -1416,6 +1429,11 @@ class DeltaCP2000Card extends HTMLElement {
     const m = r.getElementById("a_mute"); if (m) { m.classList.toggle("on", !on(a.mute)); m.textContent = on(a.mute) ? "MUTED" : "ALERTS ON"; }
     const w = r.getElementById("a_stop"); if (w) { w.classList.toggle("on", on(a.stopped)); w.textContent = on(a.stopped) ? "YES" : "NO"; }
     const wa = r.getElementById("a_wa"); if (wa) { wa.classList.toggle("on", on(a.whatsapp)); wa.textContent = on(a.whatsapp) ? "ON" : "OFF"; }
+    const wi = r.getElementById("a_wainfo");
+    if (wi && st(a.waNumbers)) {
+      const n = this._waParse(st(a.waNumbers).state);
+      wi.textContent = n.length ? `Sends to: ${n.map((x) => "+" + x).join(", ")}` : "No numbers saved: uses the default number of rest_command.whatsapp_send";
+    }
   }
 
   _alertsRender() {
@@ -1436,6 +1454,14 @@ class DeltaCP2000Card extends HTMLElement {
         <button class="tbtn an" data-n="min" data-d="-1">−</button><b id="a_min">—</b><small>min</small><button class="tbtn an" data-n="min" data-d="1">+</button></div>
       <div class="arow two"><span>Also when the pumps are stopped</span><button class="tbtn tog" id="a_stop">—</button></div>
       ${this._hass.states[a.whatsapp] ? `<div class="arow two"><span>Also send by WhatsApp</span><button class="tbtn tog" id="a_wa">—</button></div>` : ""}
+      ${this._hass.states[a.waNumbers] ? (() => {
+        const cur = this._hass.states[a.waNumbers].state;
+        const val = am.waDraft !== undefined ? am.waDraft : ["unknown", "unavailable"].includes(cur) ? "" : cur;
+        return `<div class="awa"><div class="awl">WhatsApp numbers <small>— comma between numbers, e.g. 082 600 9580, 083 123 4567</small></div>
+          <div class="awrow"><input id="a_wan" class="ttime" type="text" inputmode="tel" maxlength="255" autocomplete="off" placeholder="empty = default number" value="${this._esc_(val)}">
+          <button class="tbtn" id="a_wansave">SAVE</button></div>
+          <div class="thint" id="a_wainfo"></div></div>`;
+      })() : ""}
       <div class="thint">0 bar = no low-pressure alarm. Messages go to every phone / tablet with the Home Assistant app on this site.</div>
       ${am.pin ? `<div class="tpinlbl">Enter the card PIN to ${this._esc_(am.pinFor || "change this")}</div>
            <div class="tpin"><input type="password" id="a_pin" class="ttime" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="tbtn save dirty" id="a_pinok">OK</button><button class="tbtn" id="a_pincancel">Cancel</button></div>`
@@ -1446,6 +1472,15 @@ class DeltaCP2000Card extends HTMLElement {
     $("a_mute").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.mute },
       `Alerts ${this._hass.states[a.mute].state === "on" ? "ON" : "MUTED"}`), "mute / unmute alerts");
     $("a_stop").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.stopped }), "change this");
+    if ($("a_wan")) {
+      $("a_wan").addEventListener("input", (ev) => { am.waDraft = ev.target.value; });
+      $("a_wansave").onclick = () => this._alertsGuard(() => {
+        const v = String(am.waDraft !== undefined ? am.waDraft : $("a_wan") ? $("a_wan").value : "").trim().slice(0, 255);
+        const n = this._waParse(v);
+        return svc("input_text", "set_value", { entity_id: a.waNumbers, value: v },
+          n.length ? `Saved ${n.length} WhatsApp number${n.length > 1 ? "s" : ""}` : "Saved: default number will be used").then(() => { am.waDraft = undefined; });
+      }, "change the WhatsApp numbers");
+    }
     if ($("a_wa")) $("a_wa").onclick = () => this._alertsGuard(() => svc("input_boolean", "toggle", { entity_id: a.whatsapp },
       `WhatsApp alerts ${this._hass.states[a.whatsapp].state === "on" ? "OFF" : "ON"}`), "switch WhatsApp alerts");
     el.querySelectorAll(".an").forEach((b) => (b.onclick = () => this._alertsGuard(() => {
@@ -2214,6 +2249,11 @@ class DeltaCP2000Card extends HTMLElement {
       .tpanel .frec span { opacity: .5; width: 14px; text-align: right; }
       .tpanel .frng { padding: 4px 9px; font-size: 11px; }
       .tpanel .frng.on { background: #1e7fd8; color: #fff; }
+      .tpanel .awa { margin-top: 10px; }
+      .tpanel .awl { font-size: 13px; margin-bottom: 5px; }
+      .tpanel .awl small { opacity: .6; font-size: 11px; }
+      .tpanel .awrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+      .tpanel .awrow input { width: 100%; box-sizing: border-box; }
       .tpanel .tpinlbl { margin-top: 10px; font-size: 12px; font-weight: 700; color: #ffb020; }
       .tpanel .save { background: #2a2d32; color: #8a94a3; }
       .tpanel .save.dirty { background: var(--vfd-accent); color: #fff; }
