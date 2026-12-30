@@ -152,10 +152,23 @@ control:
 | `allow_reverse` | `false` | Show FWD/REV button |
 | `confirm_actions` | `true` | Tap twice for RUN / RESET / direction |
 | `default_page` | `main` | LCD page shown first: main, power, motor, info, all |
+| `layout` | `standard` | Main screen in speed mode: `standard` (F / H / A lines) or `solar` (see *Solar pump screen*) |
 | `keys` | see below | What F1–F4, MENU, HAND and AUTO do |
 | `text_zoom_fix` | auto | Phones with a large font size: the card shrinks its text back automatically. Set a number (e.g. `0.7`) to force a text size, or `off` to disable |
 
 Accent colour follows the theme variable `--hamlet-accent` (default blue).
+
+## Solar pump screen (`layout: solar`)
+
+For solar pumps running straight from the DC bus, with no pressure transducer. Pick **Main screen layout → Solar pump** in the card editor, or add `layout: solar`. The main page then shows:
+
+| Left | Right |
+|---|---|
+| **Output Hz** (big) | **SOLAR DC** volts (big, from `dc_bus_voltage`) |
+| **Amps** | Box 1 — **POWER** kW (default) |
+| Frequency command (Hz) | Box 2 — **ENERGY** kWh (default) |
+
+The two boxes can show anything else, set under *Pump screen: boxes on the right* (same as the pressure screen). The other LCD pages (◀ / ▶) stay as they are.
 
 ## Pressure (PID) mode — irrigation / constant pressure
 

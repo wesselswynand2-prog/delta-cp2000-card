@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.24.0";
+const CARD_VERSION = "1.25.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -133,6 +133,7 @@ const LABELS = {
   max_frequency: "Max Hz",
   step: "Step Hz (▲ / ▼)",
   setpoint_type: "What do ▲ / ▼ / ENTER set?",
+  layout: "Main screen layout",
   p_unit: "Pressure unit",
   p_min: "Min set pressure",
   p_max: "Max set pressure",
@@ -308,6 +309,13 @@ function buildSchema(config) {
         { value: "pressure", label: "Pressure (PID) — set pressure, drive regulates speed" },
       ] } },
     },
+    ...(pressure ? [] : [{
+      name: "layout",
+      selector: { select: { mode: "list", options: [
+        { value: "standard", label: "Standard — F / H / A lines like the keypad" },
+        { value: "solar", label: "Solar pump — big Hz & amps, SOLAR DC volts and power boxes" },
+      ] } },
+    }]),
     ...(pressure ? [{
       type: "grid",
       schema: [
@@ -371,14 +379,14 @@ function buildSchema(config) {
       expanded: true,
       schema: control,
     },
-    ...(pressure ? [{
+    ...(pressure || (config || {}).layout === "solar" ? [{
       type: "expandable",
       name: "boxes",
       title: "Pump screen: boxes on the right",
       schema: ["box1", "box2"].map((b, i) => ({
         type: "expandable",
         name: b,
-        title: i === 0 ? "Box 1 (under PRESENT VALUE)" : "Box 2 (bottom right)",
+        title: i === 0 ? (pressure ? "Box 1 (under PRESENT VALUE)" : "Box 1 (under SOLAR DC, default power)") : (pressure ? "Box 2 (bottom right)" : "Box 2 (bottom right, default energy)"),
         schema: [
           { name: "entity", selector: { entity: {} } },
           {
@@ -1952,7 +1960,8 @@ class DeltaCP2000Card extends HTMLElement {
       el.classList.toggle("act", this._keyActive(k));
     }
     $("lcd").classList.toggle("off", commsLost);
-    $("lcd").classList.toggle("full", !commsLost && !faulted && this._page === "main" && pressure);
+    const solar = !pressure && cfg.layout === "solar";
+    $("lcd").classList.toggle("full", !commsLost && !faulted && this._page === "main" && (pressure || solar));
 
     // LCD body
     let html = "";
@@ -1972,7 +1981,7 @@ class DeltaCP2000Card extends HTMLElement {
       html = `<div class="msg fault"><div class="mbig">${fl ? fl[0] : "FAULT"}</div>
         <div>${desc}</div>
         <div class="small">${fcode > 0 ? `Code ${fcode} · ` : ""}press STOP/RESET</div></div>`;
-    } else if (this._page === "main" && pressure) {
+    } else if (this._page === "main" && (pressure || solar)) {
       // Pump / PID screen: SETPOINT | PRESENT VALUE boxes like the drive's own pump display
       const dp = this._spDecimals();
       const u = this._esc_(cfg.p_unit.charAt(0).toUpperCase() + cfg.p_unit.slice(1));
@@ -1980,8 +1989,8 @@ class DeltaCP2000Card extends HTMLElement {
       const de = (k) => (k && cfg.entities[k] ? `data-ent="${k}"` : "");
       const box = (b, area) => {
         const bc = (cfg.boxes && cfg.boxes[b]) || {};
-        // default: Box 1 shows output power when nothing is chosen
-        const id = bc.entity || (b === "box1" && !cfg.boxes ? cfg.entities.output_power : null);
+        // defaults when nothing is chosen: Box 1 = output power; solar layout Box 2 = energy
+        const id = bc.entity || (!cfg.boxes ? (b === "box1" ? cfg.entities.output_power : solar ? cfg.entities.energy : null) : null);
         if (!id) return `<div class="pc box ${area}"></div>`;
         const st = this._hass.states[id];
         let val = "—", unit = bc.unit || "";
@@ -1999,7 +2008,8 @@ class DeltaCP2000Card extends HTMLElement {
           return `<div class="pc box ${area}" data-box="${b}" title="${this._esc_(id)} not found">
             <span class="bl">${this._esc_(bc.label || b.toUpperCase())}</span><span class="bv"><span class="v" style="font-size:12px">NOT FOUND</span></span></div>`;
         }
-        const label = bc.label !== undefined ? bc.label : (st && st.attributes.friendly_name) || "";
+        const defLabel = !bc.entity && !cfg.boxes ? (b === "box1" ? "POWER" : "ENERGY") : (st && st.attributes.friendly_name) || "";
+        const label = bc.label !== undefined ? bc.label : defLabel;
         const on = st && ["on", "open", "running"].includes(st.state);
         return `<div class="pc box ${area} ${on ? "on" : ""}" data-box="${b}">
           ${label ? `<span class="bl">${this._esc_(label)}</span>` : ""}
@@ -2007,7 +2017,16 @@ class DeltaCP2000Card extends HTMLElement {
       };
       const soft = ["f2", "f3", "f4"].map((k) =>
         `<div class="pf ${this._keyActive(k) ? "act" : ""}" data-soft="${k}">${this._esc_(this._keyLabel(k))}</div>`).join("");
-      html = `<div class="pidlcd">
+      html = solar ? `<div class="pidlcd">
+        <div class="ph l">OUTPUT</div><div class="ph tag">F1</div><div class="ph r">SOLAR DC</div>
+        <div class="pc sp" ${de("output_frequency")}><span class="v">${f(hz, 2)}</span><span class="u">Hz</span></div>
+        <div class="pc pv" ${de("dc_bus_voltage")}><span class="v">${f(n("dc_bus_voltage"), 0)}</span><span class="u">V</span></div>
+        <div class="pc hz" ${de("output_current")}><span class="v">${f(n("output_current"), 1)}</span><span class="u">A</span></div>
+        ${box("box1", "small")}
+        <div class="pc amp" ${de("frequency_command")}><span class="v">${editing ? "SET " : ""}${f(spShown, 1)}</span><span class="u">Hz cmd</span></div>
+        ${box("box2", "blank")}
+        <div class="pfoot"><div class="pf st ${progStatus ? "act" : ""}">${progStatus || (running ? (reverse ? "REV RUN" : "RUN") : "STOP")}</div>${soft}</div>
+      </div>` : `<div class="pidlcd">
         <div class="ph l">SETPOINT</div><div class="ph tag">F1</div><div class="ph r">PRESENT VALUE</div>
         <div class="pc sp ${editing ? "blink" : ""}" ${de(spKey)}><span class="v">${f(spShown, 2 > dp ? 2 : dp)}</span><span class="u">${u}</span></div>
         <div class="pc pv" ${de("pid_feedback")}><span class="v">${f(pNow, 2 > dp ? 2 : dp)}</span><span class="u">${u}</span></div>
