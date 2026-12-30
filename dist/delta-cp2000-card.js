@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.25.0";
+const CARD_VERSION = "1.25.1";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -639,7 +639,7 @@ class DeltaCP2000Card extends HTMLElement {
     if (Number.isFinite(v)) return Math.round(v);
     if (raw.includes("man")) return 2;
     if (raw.includes("auto") || raw.includes("app")) return 1;
-    if (raw.includes("panel")) return 0;
+    if (raw.includes("panel") || raw.includes("local")) return 0;
     return null;
   }
 
@@ -686,7 +686,7 @@ class DeltaCP2000Card extends HTMLElement {
       const val = { run: 1, stop: 0, reset: 2 }[kind];
       try {
         await this._writeRegister(Number(plc.run_register), val, this._plcSlave());
-        if (kind === "stop" && this._appMode() === 0) this._toast(`${this._config.name}: drive is in PANEL control — stop it on the drive`);
+        if (kind === "stop" && this._appMode() === 0) this._toast(`${this._config.name}: drive is in ${this._appNames()[0]} control — stop it on the drive`);
         else this._toast(`${this._config.name}: ${kind.toUpperCase()} sent`);
       } catch (e) {
         this._toast(`${this._config.name}: ${kind.toUpperCase()} failed — ${e.message || e}`);

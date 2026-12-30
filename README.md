@@ -170,6 +170,17 @@ For solar pumps running straight from the DC bus, with no pressure transducer. P
 
 The two boxes can show anything else, set under *Pump screen: boxes on the right* (same as the pressure screen). The other LCD pages (◀ / ▶) stay as they are.
 
+**LOCAL / APP control without a PLC** (e.g. the Hamlet pump controller, firmware 1.0.2+): point `entities.app_mode` at a 0/1 number (0 = LOCAL, 1 = APP) and name the two modes:
+
+```yaml
+entities:
+  app_mode: number.borehole_pump_xxxx_control_mode
+plc:
+  app_mode_names: [LOCAL, APP]
+```
+
+The middle key then shows **LOCAL CONTROL** / **APP CONTROL** and switches between them (tap twice). In LOCAL, RUN / speed / reset from the card are blocked.
+
 ## Pressure (PID) mode — irrigation / constant pressure
 
 Set **"What do ▲ / ▼ / ENTER set?"** to **Pressure (PID)** in the card editor. Then:
