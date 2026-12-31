@@ -13,7 +13,7 @@
  *   2101H (8449)  read   drive status word
  */
 
-const CARD_VERSION = "1.25.1";
+const CARD_VERSION = "1.26.0";
 
 // Hamlet Elektries logo (white, transparent background) — built in so no upload is needed.
 const HAMLET_LOGO =
@@ -937,6 +937,8 @@ class DeltaCP2000Card extends HTMLElement {
     };
     if (f === "settings") {
       if (!this._menuAvailable()) { this._page = "all"; this._update(); return; }
+      const mq = this._menuMqtt();
+      if (mq) this._hass.callService("mqtt", "publish", { topic: `${mq.topic}/plc/refresh`, payload: "1" }).catch(() => {});
       this._page = "menu";
       this._m = { lvl: "g", g: (this._m && this._m.g) || 0, i: 0 };
       this._update();
@@ -1653,12 +1655,19 @@ class DeltaCP2000Card extends HTMLElement {
   /* ---------------- settings menu (MENU key) ---------------- */
 
   _menuAvailable() {
-    return !!this._config.control.hub;
+    return !!this._config.control.hub || this._menuMqtt();
+  }
+
+  // settings menu through a Hamlet pump controller (MQTT): values come from menu_entity's attributes
+  _menuMqtt() {
+    const c = this._config;
+    return c.menu_mqtt && c.menu_entity ? { topic: String(c.menu_mqtt).replace(/\/$/, ""), entity: c.menu_entity } : null;
   }
 
   _menuGroups() {
     // drive-parameter groups only need the hub; program groups need the PLC settings
     const table = this._config.program === "photon" ? MENU_PHOTON : MENU_V9;
+    if (this._menuMqtt()) return table.filter((g) => g.i[0].r.startsWith("D"));
     return table.filter((g) => !g.i[0].r.startsWith("D") || this._plc());
   }
 
@@ -1676,6 +1685,14 @@ class DeltaCP2000Card extends HTMLElement {
   }
 
   _menuValue(it) {
+    const mq = this._menuMqtt();
+    if (mq) {
+      const st = this._hass.states[mq.entity];
+      if (!st) return { missing: true };
+      const raw = parseFloat((st.attributes || {})["d" + it.r.slice(1)]);
+      if (!Number.isFinite(raw)) return { na: true };
+      return { v: raw / Math.pow(10, it.d) };
+    }
     const st = this._hass.states[this._menuEntity(it)];
     if (!st) return { missing: true };
     const raw = parseFloat(st.state);
@@ -1760,6 +1777,18 @@ class DeltaCP2000Card extends HTMLElement {
   async _menuWrite(it, val) {
     const t = this._menuTarget(it);
     const raw = Math.round(val * Math.pow(10, it.d));
+    const mq = this._menuMqtt();
+    if (mq) {
+      try {
+        await this._hass.callService("mqtt", "publish", { topic: `${mq.topic}/plc/write`, payload: `${it.r.slice(1)}=${raw}` });
+        this._toast(`${it.l} set to ${this._menuFmt(it, val)} ${it.u || ""} — confirming…`);
+      } catch (e) {
+        this._toast(`${it.l}: write failed — ${e.message || e}`);
+      }
+      this._m.lvl = "i";
+      this._update();
+      return;
+    }
     try {
       await this._writeRegister(t.address, raw, t.slave);
       this._toast(`${it.l} set to ${this._menuFmt(it, val)} ${it.u || ""}`);

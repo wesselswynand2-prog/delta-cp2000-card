@@ -181,6 +181,14 @@ plc:
 
 The middle key then shows **LOCAL CONTROL** / **APP CONTROL** and switches between them (tap twice). In LOCAL, RUN / speed / reset from the card are blocked.
 
+**Settings menu through the Hamlet pump controller** (firmware 1.0.4+, Photon program): the MENU key shows the program's settings (setpoints, volts, motor, delays …) like the drive's HMI, read and written over MQTT — no Modbus hub needed:
+
+```yaml
+program: photon
+menu_mqtt: hamlet_pump/pump_xxxxxx              # the controller's base topic
+menu_entity: sensor.borehole_pump_xxxx_plc_settings
+```
+
 ## Pressure (PID) mode — irrigation / constant pressure
 
 Set **"What do ▲ / ▼ / ENTER set?"** to **Pressure (PID)** in the card editor. Then:
